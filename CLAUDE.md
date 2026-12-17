@@ -35,6 +35,8 @@
   - Фары: объекты `Light` в салоне с тегом `Headlight` (CollectionService). Их включает `DriverController` по `LightsOn` и доле энергии на фары. `Beam` с тем же тегом — видимый луч, просто включается и выключается.
   - Внутри `World` группы-модели. Твёрдые (`Config/Driver.SolidGroups`): `Seabed`, `Cliffs`, `Rocks`, `Pier`, `Props` — сквозь них лодка не проходит, низкие бугры переползает сама. Остальное (`Kelp`, `Coral`, `GlowPlants`, `LightShafts`, `Cable`, `Decor`) проходимое, клиент прячет его, когда оно оказывается в салоне.
   - Детали `World` без коллизий (`CanCollide = false`), обе модели `Submarine` и `World` — `ModelStreamingMode = Persistent` и `Locked`. Окна не из материала `Glass`: за ним не видно лучей и частиц.
+  - Корпус снаружи — `Submarine.Exterior` (рубка, рули, винт `Propeller`, иллюминаторы). Он перекрывает салон, поэтому клиент показывает его только в виде снаружи (`CameraController`, кнопка «Вид» / C). Детали корпуса без коллизий и теней.
+  - Вести лодку может только тот, кто сидит в `DriverSeat` (и с ролью `Driver`, когда роли появятся). Пульт водителя виден только ему.
   - Точки для кода в салоне: `Submarine.Points` (`PostDriver`, `PostSonar`, `PostMechanic`, `PostDiver`, `LeakPoint1..3`, `Airlock`).
 - **Без голоса**: голосовой чат в Roblox есть не у всех (только верифицированные 13+), поэтому игра проходится через внутриигровые метки: акустик ставит точку, водитель её видит. Метки делает зона «Интерфейс».
 
@@ -122,7 +124,7 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Config/Driver` |
+| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Config/Driver` |
 | Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
