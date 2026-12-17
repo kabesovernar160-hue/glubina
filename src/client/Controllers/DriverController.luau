@@ -170,7 +170,8 @@ local function watchRoles()
 	end)
 end
 
--- Headlights: every Light tagged with HeadlightTag follows LightsOn and the lights power share.
+-- Headlights: every Light tagged with HeadlightTag follows LightsOn and the lights power share;
+-- tagged Beams (the visible cone) just switch on and off.
 local function updateHeadlights(model: Model)
 	local snapshot = SubState.read(model)
 	local factor = if snapshot.battery > 0
@@ -186,6 +187,8 @@ local function updateHeadlights(model: Model)
 			end
 			instance.Enabled = on
 			instance.Brightness = (base :: number) * factor
+		elseif instance:IsA("Beam") then
+			instance.Enabled = on
 		end
 	end
 end

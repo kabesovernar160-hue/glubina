@@ -6,11 +6,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
 local SubStateService = require(script.Parent:WaitForChild("SubStateService") :: ModuleScript)
 
 local DriverService = {}
@@ -64,6 +66,46 @@ local function powerFactor(): number
 	return math.clamp(snapshot.power.engine / DriverConfig.NominalPowerShare, 0, DriverConfig.MaxPowerFactor)
 end
 
+-- Solid parts of Workspace.World the hull cannot pass through.
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Include
+
+local function refreshSolids()
+	local solids = {}
+	local world = Workspace:FindFirstChild(DriverConfig.WorldName)
+	if world then
+		for _, name in DriverConfig.SolidGroups do
+			local group = world:FindFirstChild(name)
+			if group then
+				table.insert(solids, group)
+			end
+		end
+	end
+	castParams.FilterDescendantsInstances = solids
+end
+
+-- True if moving the hull box by offset (studs, world space) hits something solid.
+local function blocked(offset: Vector3): boolean
+	local center = Vector3.new(posX, -depth * SubConfig.StudsPerMeter + DriverConfig.HullCenterHeight, posZ)
+	local hull = CFrame.new(center) * CFrame.Angles(0, math.rad(heading), 0)
+	return Workspace:Blockcast(hull, DriverConfig.HullSize, offset, castParams) ~= nil
+end
+
+-- How many studs the hull must rise to make this horizontal move (low bumps on the
+-- seabed are climbed over), or nil if the way is blocked.
+local function climbFor(move: Vector3): number?
+	if not blocked(move) then
+		return 0
+	end
+	for lift = DriverConfig.ClimbStep, DriverConfig.MaxClimb, DriverConfig.ClimbStep do
+		local up = Vector3.new(0, lift, 0)
+		if not blocked(up) and not blocked(move + up) then
+			return lift
+		end
+	end
+	return nil
+end
+
 local function step(dt: number)
 	local current = driver
 	if current and (current.Parent == nil or not canDrive(current)) then
@@ -79,10 +121,25 @@ local function step(dt: number)
 	speed += math.clamp(target - speed, -change, change)
 
 	heading = (heading - turn * DriverConfig.TurnRate * control * dt) % 360
+
 	local forward = SubState.forward(heading)
-	posX += forward.X * speed * dt
-	posZ += forward.Z * speed * dt
-	depth -= vertical * DriverConfig.VerticalSpeed * control * dt
+	local move = forward * speed * dt
+	if move.Magnitude > 1e-4 then
+		local lift = climbFor(move)
+		if lift == nil then
+			speed = 0
+		else
+			posX += move.X
+			posZ += move.Z
+			depth = math.max(depth - lift / SubConfig.StudsPerMeter, 0)
+		end
+	end
+
+	local newDepth = math.clamp(depth - vertical * DriverConfig.VerticalSpeed * control * dt, 0, SubConfig.MaxDepth)
+	local rise = (depth - newDepth) * SubConfig.StudsPerMeter
+	if math.abs(rise) > 1e-4 and not blocked(Vector3.new(0, rise, 0)) then
+		depth = newDepth
+	end
 
 	sinceWrite += dt
 	if sinceWrite >= DriverConfig.UpdateInterval then
@@ -117,6 +174,13 @@ function DriverService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		if player == driver then
 			resetControls()
+		end
+	end)
+
+	refreshSolids()
+	Workspace.ChildAdded:Connect(function(child)
+		if child.Name == DriverConfig.WorldName then
+			refreshSolids()
 		end
 	end)
 
