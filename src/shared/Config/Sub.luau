@@ -5,6 +5,9 @@ return table.freeze({
 	-- Name of the submarine model in Workspace (built in Studio via Team Create).
 	ModelName = "Submarine",
 
+	-- World scale: Workspace.World is built at this many studs per meter of depth.
+	StudsPerMeter = 1,
+
 	MaxDepth = 6000,
 	StartDepth = 0,
 

@@ -21,6 +21,11 @@ export type Snapshot = {
 	hull: number,
 	noise: number,
 	power: PowerSplit,
+	heading: number,
+	posX: number,
+	posZ: number,
+	speed: number,
+	lightsOn: boolean,
 }
 
 local SubState = {}
@@ -34,6 +39,12 @@ SubState.Attributes = table.freeze({
 	PowerLights = "PowerLights",
 	PowerSonar = "PowerSonar",
 	PowerOxygen = "PowerOxygen",
+	-- Motion (Driver zone). The cabin stands still; these say where it is in the world.
+	Heading = "Heading", -- degrees, 0 = facing -Z, positive turns left
+	PosX = "PosX", -- studs, world X
+	PosZ = "PosZ", -- studs, world Z
+	Speed = "Speed", -- studs per second, negative = reverse
+	LightsOn = "LightsOn", -- boolean, headlights switch
 })
 
 local Attr = SubState.Attributes
@@ -44,6 +55,10 @@ local function readNumber(model: Model, name: string): number
 		return value
 	end
 	return 0
+end
+
+local function readBool(model: Model, name: string): boolean
+	return model:GetAttribute(name) == true
 end
 
 function SubState.findModel(): Model?
@@ -75,7 +90,26 @@ function SubState.read(model: Model): Snapshot
 			sonar = readNumber(model, Attr.PowerSonar),
 			oxygen = readNumber(model, Attr.PowerOxygen),
 		},
+		heading = readNumber(model, Attr.Heading),
+		posX = readNumber(model, Attr.PosX),
+		posZ = readNumber(model, Attr.PosZ),
+		speed = readNumber(model, Attr.Speed),
+		lightsOn = readBool(model, Attr.LightsOn),
 	}
+end
+
+-- Forward direction in the world for a heading in degrees (0 = -Z, positive turns left).
+function SubState.forward(heading: number): Vector3
+	local angle = math.rad(heading)
+	return Vector3.new(-math.sin(angle), 0, -math.cos(angle))
+end
+
+-- Transform from world coordinates to cabin coordinates.
+-- The cabin stands at the origin facing -Z; everything outside (Workspace.World,
+-- creatures) is shown at worldToCabin(...) * worldCFrame.
+function SubState.worldToCabin(heading: number, posX: number, posZ: number, depth: number): CFrame
+	local position = Vector3.new(posX, -depth * SubConfig.StudsPerMeter, posZ)
+	return CFrame.Angles(0, -math.rad(heading), 0) * CFrame.new(-position)
 end
 
 -- Fires callback(value) whenever the given attribute changes.

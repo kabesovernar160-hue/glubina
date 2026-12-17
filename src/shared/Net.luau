@@ -12,6 +12,11 @@ local Net = {}
 Net.Names = table.freeze({
 	-- Client asks the server to change the energy split (Mechanic).
 	RequestPowerSplit = "RequestPowerSplit",
+
+	-- Driver: held controls (throttle, turn, vertical), each -1..1.
+	RequestDriveInput = "RequestDriveInput",
+	-- Driver: switch headlights on or off.
+	RequestLights = "RequestLights",
 })
 
 local function isKnown(name: string): boolean

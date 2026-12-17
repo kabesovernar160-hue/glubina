@@ -57,6 +57,8 @@ function SubStateService.init()
 	write(Attr.Hull, SubConfig.HullMax, SubConfig.HullMax)
 	write(Attr.Noise, 0, SubConfig.NoiseMax)
 	SubStateService.setPowerSplit(SubConfig.DefaultPower)
+	SubStateService.setMotion(0, 0, 0, 0)
+	SubStateService.setLights(false)
 end
 
 function SubStateService.getModel(): Model
@@ -88,6 +90,25 @@ end
 function SubStateService.addNoise(delta: number): number
 	assertFinite(delta, "noise delta")
 	return write(Attr.Noise, read(Attr.Noise) + delta, SubConfig.NoiseMax)
+end
+
+-- Driver zone: where the submarine is in the world. Heading in degrees
+-- (0 = facing -Z, positive turns left), position and speed in studs.
+function SubStateService.setMotion(heading: number, posX: number, posZ: number, speed: number)
+	assertFinite(heading, "heading")
+	assertFinite(posX, "posX")
+	assertFinite(posZ, "posZ")
+	assertFinite(speed, "speed")
+	local current = getModel()
+	current:SetAttribute(Attr.Heading, heading % 360)
+	current:SetAttribute(Attr.PosX, posX)
+	current:SetAttribute(Attr.PosZ, posZ)
+	current:SetAttribute(Attr.Speed, speed)
+end
+
+function SubStateService.setLights(on: boolean)
+	assert(type(on) == "boolean", "lights must be a boolean")
+	getModel():SetAttribute(Attr.LightsOn, on)
 end
 
 -- Shares are normalized so they sum to 1. All zeros turns every consumer off.
