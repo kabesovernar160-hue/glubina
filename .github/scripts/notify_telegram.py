@@ -4,6 +4,8 @@ Events:
   push to main          -> who pushed and the commit list
   issue with `wip`      -> opened: "X начал", closed: "X закончил"
   issue with `handoff`  -> opened: "Передача: X -> @nick", closed: "Y принял передачу"
+  issue with `task`     -> opened: "Задача для @nick от X", closed: "Y закрыл задачу"
+  comment on `task`/`handoff` issue -> who wrote and the start of the text
 
 GitHub logins are mapped to names and Telegram nicks via .github/team.json.
 Needs TG_TOKEN and TG_CHAT_ID; without them it does nothing and exits 0.
@@ -23,6 +25,8 @@ MAX_COMMITS = 15
 MAX_LENGTH = 4000
 WIP_PREFIX = "В работе:"
 HANDOFF_PREFIX = "Передача:"
+TASK_PREFIX = "Задача:"
+MAX_COMMENT = 500
 
 
 def load_team():
@@ -143,7 +147,38 @@ def issue_messages(event):
         elif action == "closed":
             messages.append(f"{person(sender)} принял передачу: {title}\n{url}")
 
+    if "task" in labels:
+        title = strip_prefix(issue.get("title"), TASK_PREFIX)
+        if action == "opened":
+            assignees = [a.get("login") for a in issue.get("assignees") or []]
+            target = ", ".join(nick(login) for login in assignees) or "кому угодно"
+            lines = [f"Задача для {target} от {person(author)}: {title}"]
+            need = section(issue.get("body"), "Что нужно")
+            if need:
+                lines.append("")
+                lines.append(need)
+            lines.append("")
+            lines.append(url)
+            messages.append("\n".join(lines))
+        elif action == "closed":
+            messages.append(f"{person(sender)} закрыл задачу: {title}\n{url}")
+
     return messages
+
+
+def comment_messages(event):
+    issue = event.get("issue") or {}
+    labels = label_names(issue)
+    if event.get("action") != "created" or not labels & {"task", "handoff"}:
+        return []
+    comment = event.get("comment") or {}
+    text = (comment.get("body") or "").strip()
+    if len(text) > MAX_COMMENT:
+        text = text[: MAX_COMMENT - 3] + "..."
+    who = person(comment.get("user", {}).get("login"))
+    title = issue.get("title") or ""
+    url = comment.get("html_url") or issue.get("html_url", "")
+    return [f"{who} в «{title}»:\n{text}\n{url}"]
 
 
 def send(token, chat_id, text):
@@ -193,6 +228,8 @@ def main():
         messages = [message] if message else []
     elif event_name == "issues":
         messages = issue_messages(event)
+    elif event_name == "issue_comment":
+        messages = comment_messages(event)
     else:
         messages = []
 

@@ -21,3 +21,4 @@ jobs:
         run: |
           gh label create wip --color FBCA04 --description "Кто что сейчас делает и какие файлы занял" --force
           gh label create handoff --color 0E8A16 --description "Передача работы следующему" --force
+          gh label create task --color 1D76DB --description "Задача для другого участника" --force

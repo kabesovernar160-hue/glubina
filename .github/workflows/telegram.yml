@@ -5,6 +5,8 @@ on:
     branches: [main]
   issues:
     types: [opened, closed]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
@@ -14,7 +16,8 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       contains(github.event.issue.labels.*.name, 'wip') ||
-      contains(github.event.issue.labels.*.name, 'handoff')
+      contains(github.event.issue.labels.*.name, 'handoff') ||
+      contains(github.event.issue.labels.*.name, 'task')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
