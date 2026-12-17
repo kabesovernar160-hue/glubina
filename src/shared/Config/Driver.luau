@@ -53,6 +53,9 @@ return table.freeze({
 		KeySpeed = 90, -- degrees per second for arrow keys and the gamepad stick
 		DragSpeed = 0.35, -- degrees per pixel of mouse or finger drag
 		IdleSpin = 4, -- degrees per second while nobody touches the camera
+		MinDistance = 30, -- never closer than this to the boat (it is ~75 studs long)
+		WallGap = 2, -- studs kept between the camera and rocks or the sea surface
+		SurfaceY = 13, -- world Y of the sea surface
 	}),
 
 	-- Underwater light by depth (meters). The client blends between neighbours.
@@ -96,57 +99,74 @@ return table.freeze({
 	}),
 	InputPriority = 2000, -- above default player controls, so WASD steers instead of walking
 
+	-- Hold actions steer while held; press actions fire once.
 	Keys = table.freeze({
-		Forward = Enum.KeyCode.W,
-		Back = Enum.KeyCode.S,
-		Left = Enum.KeyCode.A,
-		Right = Enum.KeyCode.D,
+		ThrottleUp = Enum.KeyCode.W,
+		ThrottleDown = Enum.KeyCode.S,
+		TurnLeft = Enum.KeyCode.A,
+		TurnRight = Enum.KeyCode.D,
 		Rise = Enum.KeyCode.E,
 		Dive = Enum.KeyCode.Q,
 		Lights = Enum.KeyCode.F,
 	}),
 
 	Gamepad = table.freeze({
-		Forward = Enum.KeyCode.ButtonR2,
-		Back = Enum.KeyCode.ButtonL2,
-		Left = Enum.KeyCode.DPadLeft,
-		Right = Enum.KeyCode.DPadRight,
+		ThrottleUp = Enum.KeyCode.DPadUp,
+		ThrottleDown = Enum.KeyCode.DPadDown,
+		TurnLeft = Enum.KeyCode.DPadLeft,
+		TurnRight = Enum.KeyCode.DPadRight,
 		Rise = Enum.KeyCode.ButtonR1,
 		Dive = Enum.KeyCode.ButtonL1,
 		Lights = Enum.KeyCode.ButtonY,
 	}),
 
-	-- Player-facing texts (Russian): icon and caption for each control
-	Buttons = table.freeze({
-		Forward = table.freeze({ icon = "▲", caption = "ХОД" }),
-		Back = table.freeze({ icon = "▼", caption = "НАЗАД" }),
-		Left = table.freeze({ icon = "◀", caption = "" }),
-		Right = table.freeze({ icon = "▶", caption = "" }),
-		Rise = table.freeze({ icon = "⏫", caption = "ВСПЛЫТЬ" }),
-		Dive = table.freeze({ icon = "⏬", caption = "ГЛУБЖЕ" }),
-		Lights = table.freeze({ icon = "💡", caption = "ФАРЫ" }),
+	-- Engine order telegraph, top to bottom. The driver picks a step; it stays until changed.
+	Telegraph = table.freeze({
+		table.freeze({ value = 1, label = "ПОЛНЫЙ" }),
+		table.freeze({ value = 0.5, label = "МАЛЫЙ" }),
+		table.freeze({ value = 0, label = "СТОП" }),
+		table.freeze({ value = -0.5, label = "МАЛ. НАЗАД" }),
+		table.freeze({ value = -1, label = "ПОЛН. НАЗАД" }),
 	}),
+	TelegraphStop = 3, -- index of the stop step
+
+	-- Player-facing texts (Russian)
 	Texts = table.freeze({
-		Title = "ПУЛЬТ ВОДИТЕЛЯ",
-		Status = "%d м · ход %d · курс %03d°",
+		Rudder = "РУЛЬ",
+		Engine = "ХОД",
+		Depth = "ГЛУБИНА",
+		Lights = "ФАРЫ",
+		Exit = "ВСТАТЬ",
 		View = "ВИД",
-		ViewIcon = "🎥",
 		ViewBack = "САЛОН",
-		Hint = "Сядь в кресло водителя, чтобы вести лодку",
+		Meters = "м",
+		Speed = "СКОР. %d",
+		Degrees = "%03d°",
+		Cardinals = table.freeze({ [0] = "С", [90] = "В", [180] = "Ю", [270] = "З" }),
 	}),
 
-	-- Pult look
-	ButtonSize = 62, -- pixels, square buttons big enough for a thumb
-	ButtonGap = 8,
-	Colors = table.freeze({
-		Panel = Color3.fromRGB(8, 18, 26),
-		PanelStroke = Color3.fromRGB(70, 190, 220),
-		Button = Color3.fromRGB(18, 42, 56),
-		ButtonPressed = Color3.fromRGB(40, 120, 150),
-		ButtonStroke = Color3.fromRGB(90, 200, 230),
-		Depth = Color3.fromRGB(14, 50, 52),
-		LightsOn = Color3.fromRGB(230, 170, 60),
-		Icon = Color3.fromRGB(225, 245, 255),
-		Caption = Color3.fromRGB(140, 200, 220),
+	-- Console look
+	Panel = table.freeze({
+		Margin = 16, -- pixels from the screen edges
+		ButtonBig = 76, -- rudder buttons
+		ButtonSmall = 58, -- depth, lights, exit, view
+		StepHeight = 34, -- telegraph step
+		CompassWidth = 380,
+		CompassPixelsPerDegree = 3,
+		MinScale = 0.7, -- smallest UI scale on phones (thumb-sized buttons)
+		DesignHeight = 720, -- screen height the console is drawn for at scale 1
+		LabelFont = "rbxasset://fonts/families/Montserrat.json",
+		NumberFont = "rbxasset://fonts/families/RobotoMono.json",
+		Colors = table.freeze({
+			Panel = Color3.fromRGB(7, 16, 22),
+			Stroke = Color3.fromRGB(90, 210, 235),
+			Button = Color3.fromRGB(14, 36, 48),
+			Accent = Color3.fromRGB(70, 215, 245),
+			Amber = Color3.fromRGB(255, 180, 60),
+			Icon = Color3.fromRGB(225, 245, 255),
+			IconPressed = Color3.fromRGB(6, 20, 28),
+			Dim = Color3.fromRGB(120, 170, 190),
+			Track = Color3.fromRGB(30, 60, 74),
+		}),
 	}),
 })

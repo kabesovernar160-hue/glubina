@@ -13,9 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
 local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local Icons = require(Shared:WaitForChild("Config"):WaitForChild("Icons") :: ModuleScript)
 
 local Cam = DriverConfig.Camera
-local Colors = DriverConfig.Colors
+local Colors = DriverConfig.Panel.Colors
 local localPlayer = Players.LocalPlayer
 
 local CameraController = {}
@@ -27,17 +28,35 @@ local idleFor = 0
 local toggleAction: InputAction? = nil
 local orbitAction: InputAction? = nil
 local button: TextButton? = nil
-local icon: TextLabel? = nil
+local icon: ImageLabel? = nil
 local caption: TextLabel? = nil
 
 local function refreshButton()
 	if icon and caption and button then
 		caption.Text = if outside then DriverConfig.Texts.ViewBack else DriverConfig.Texts.View
-		button.BackgroundColor3 = if outside then Colors.ButtonPressed else Colors.Button
+		button.BackgroundColor3 = if outside then Colors.Accent else Colors.Button
+		icon.ImageColor3 = if outside then Colors.IconPressed else Colors.Icon
 	end
 end
 
 local exteriorParts: { BasePart } = {}
+local model: Model? = nil
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Include
+
+local function refreshSolids()
+	local solids = {}
+	local world = Workspace:FindFirstChild(DriverConfig.WorldName)
+	if world then
+		for _, name in DriverConfig.SolidGroups do
+			local group = world:FindFirstChild(name)
+			if group then
+				table.insert(solids, group)
+			end
+		end
+	end
+	castParams.FilterDescendantsInstances = solids
+end
 
 -- The outer hull overlaps the cabin, so it is drawn only in the outside view.
 local function showExterior(visible: boolean)
@@ -47,8 +66,8 @@ local function showExterior(visible: boolean)
 end
 
 local function collectExterior()
-	local model = Workspace:FindFirstChild(SubConfig.ModelName)
-	local exterior = if model then model:FindFirstChild(DriverConfig.ExteriorName) else nil
+	local sub = Workspace:FindFirstChild(SubConfig.ModelName)
+	local exterior = if sub then sub:FindFirstChild(DriverConfig.ExteriorName) else nil
 	if exterior == nil then
 		return
 	end
@@ -85,49 +104,61 @@ local function buildButton(): ScreenGui
 	gui.Name = "ViewButton"
 	gui.ResetOnSpawn = false
 
-	local size = DriverConfig.ButtonSize
+	local style = DriverConfig.Panel
+	local size = style.ButtonSmall
 	local newButton = Instance.new("TextButton")
 	newButton.Name = "View"
 	newButton.Text = ""
 	newButton.AutoButtonColor = false
 	newButton.AnchorPoint = Vector2.new(1, 0)
-	newButton.Position = UDim2.new(1, -14, 0, 14)
+	newButton.Position = UDim2.new(1, -style.Margin, 0, 10)
 	newButton.Size = UDim2.fromOffset(size, size)
 	newButton.BackgroundColor3 = Colors.Button
-	newButton.BackgroundTransparency = 0.1
+	newButton.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 16)
+	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = newButton
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Colors.PanelStroke
-	stroke.Transparency = 0.35
-	stroke.Thickness = 2
+	stroke.Color = Colors.Stroke
+	stroke.Transparency = 0.45
+	stroke.Thickness = 1.5
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = newButton
 
-	local newIcon = Instance.new("TextLabel")
+	local newIcon = Instance.new("ImageLabel")
 	newIcon.Name = "Icon"
 	newIcon.BackgroundTransparency = 1
-	newIcon.Size = UDim2.fromScale(1, 0.66)
-	newIcon.Text = DriverConfig.Texts.ViewIcon
-	newIcon.TextScaled = true
-	newIcon.Font = Enum.Font.GothamBlack
-	newIcon.TextColor3 = Colors.Icon
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.Parent = newIcon
+	newIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	newIcon.Position = UDim2.fromScale(0.5, 0.5)
+	newIcon.Size = UDim2.fromOffset(math.floor(size * 0.5), math.floor(size * 0.5))
+	newIcon.ImageColor3 = Colors.Icon
+	Icons.apply(newIcon, "View")
 	newIcon.Parent = newButton
 
 	local newCaption = Instance.new("TextLabel")
 	newCaption.Name = "Caption"
 	newCaption.BackgroundTransparency = 1
-	newCaption.Position = UDim2.fromScale(0, 0.68)
-	newCaption.Size = UDim2.fromScale(1, 0.24)
+	newCaption.AnchorPoint = Vector2.new(0.5, 0)
+	newCaption.Position = UDim2.new(0.5, 0, 1, 4)
+	newCaption.Size = UDim2.fromOffset(size + 20, 14)
 	newCaption.Text = DriverConfig.Texts.View
-	newCaption.TextScaled = true
-	newCaption.Font = Enum.Font.GothamBold
-	newCaption.TextColor3 = Colors.Caption
+	newCaption.FontFace = Font.new(style.LabelFont, Enum.FontWeight.Bold)
+	newCaption.TextSize = 10
+	newCaption.TextColor3 = Colors.Dim
 	newCaption.Parent = newButton
+
+	local scale = Instance.new("UIScale")
+	scale.Parent = newButton
+	local function rescale()
+		local camera = Workspace.CurrentCamera
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		scale.Scale = math.clamp(viewport.Y / style.DesignHeight, style.MinScale, 1)
+	end
+	rescale()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
 
 	newButton.Parent = gui
 	button, icon, caption = newButton, newIcon, newCaption
@@ -210,7 +241,19 @@ local function update(dt: number)
 	pitch = math.clamp(pitch, Cam.MinPitch, Cam.MaxPitch)
 
 	local rotation = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(-pitch), 0, 0)
-	local position = Cam.Target + rotation:VectorToWorldSpace(Vector3.new(0, 0, Cam.Distance))
+	local offset = rotation:VectorToWorldSpace(Vector3.new(0, 0, Cam.Distance))
+	-- Do not go through rocks and the seabed: stop in front of the first solid part.
+	local hit = Workspace:Raycast(Cam.Target, offset, castParams)
+	if hit then
+		offset = offset.Unit * math.max(hit.Distance - Cam.WallGap, Cam.MinDistance)
+	end
+	local position = Cam.Target + offset
+	-- Stay under the sea surface (world Y = Cam.SurfaceY, shifted up by the depth in the cabin frame).
+	local sub = model
+	if sub then
+		local surface = Cam.SurfaceY + SubState.read(sub).depth * SubConfig.StudsPerMeter - Cam.WallGap
+		position = Vector3.new(position.X, math.min(position.Y, surface), position.Z)
+	end
 	camera.CFrame = CFrame.lookAt(position, Cam.Target)
 end
 
@@ -252,7 +295,8 @@ function CameraController.start()
 	RunService:BindToRenderStep("GlubinaOutsideView", Enum.RenderPriority.Camera.Value + 1, update)
 	refreshButton()
 
-	SubState.waitForModel()
+	model = SubState.waitForModel()
+	refreshSolids()
 	collectExterior()
 	showExterior(outside)
 end
