@@ -1,0 +1,98 @@
+{
+  "TurnLeft": {
+    "x": 0,
+    "y": 0,
+    "size": 128,
+    "source": "lucide:rotate-ccw"
+  },
+  "TurnRight": {
+    "x": 128,
+    "y": 0,
+    "size": 128,
+    "source": "lucide:rotate-cw"
+  },
+  "Rise": {
+    "x": 256,
+    "y": 0,
+    "size": 128,
+    "source": "lucide:chevrons-up"
+  },
+  "Dive": {
+    "x": 384,
+    "y": 0,
+    "size": 128,
+    "source": "lucide:chevrons-down"
+  },
+  "LightsOn": {
+    "x": 0,
+    "y": 128,
+    "size": 128,
+    "source": "lucide:lightbulb"
+  },
+  "LightsOff": {
+    "x": 128,
+    "y": 128,
+    "size": 128,
+    "source": "lucide:lightbulb-off"
+  },
+  "View": {
+    "x": 256,
+    "y": 128,
+    "size": 128,
+    "source": "lucide:video"
+  },
+  "Exit": {
+    "x": 384,
+    "y": 128,
+    "size": 128,
+    "source": "lucide:log-out"
+  },
+  "Compass": {
+    "x": 0,
+    "y": 256,
+    "size": 128,
+    "source": "lucide:compass"
+  },
+  "Gauge": {
+    "x": 128,
+    "y": 256,
+    "size": 128,
+    "source": "lucide:gauge"
+  },
+  "Stop": {
+    "x": 256,
+    "y": 256,
+    "size": 128,
+    "source": "lucide:anchor"
+  },
+  "Wheel": {
+    "x": 384,
+    "y": 256,
+    "size": 128,
+    "source": "lucide:ship-wheel"
+  },
+  "Depth": {
+    "x": 0,
+    "y": 384,
+    "size": 128,
+    "source": "lucide:waves"
+  },
+  "Battery": {
+    "x": 128,
+    "y": 384,
+    "size": 128,
+    "source": "lucide:battery-medium"
+  },
+  "Alert": {
+    "x": 256,
+    "y": 384,
+    "size": 128,
+    "source": "lucide:triangle-alert"
+  },
+  "Seat": {
+    "x": 384,
+    "y": 384,
+    "size": 128,
+    "source": "lucide:armchair"
+  }
+}
