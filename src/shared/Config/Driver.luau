@@ -6,6 +6,8 @@ return table.freeze({
 	RoleId = "Driver",
 	-- Prototype: while nobody has a Role yet, anyone may drive.
 	AllowAnyoneWithoutRoles = true,
+	-- Only a player sitting in this Seat (inside Workspace.Submarine) drives the boat.
+	DriverSeatName = "DriverSeat",
 
 	-- Server simulation
 	MaxSpeed = 16, -- studs per second at full throttle and nominal engine power
@@ -17,9 +19,11 @@ return table.freeze({
 	MaxPowerFactor = 2, -- extra engine power makes the boat up to this much faster
 	UpdateInterval = 0.1, -- seconds between attribute writes
 
-	-- Collisions: the hull is a box this big (studs), centered this high above the cabin floor.
-	HullSize = Vector3.new(16, 11, 42),
-	HullCenterHeight = 5,
+	-- Collisions: the whole boat (hull, sail, tail) is a box this big (studs), its center
+	-- this high above the cabin floor and this far back along +Z.
+	HullSize = Vector3.new(22, 30, 78),
+	HullCenterHeight = 8,
+	HullCenterBack = 6,
 	ClimbStep = 0.5, -- studs: when a low bump blocks the way, the hull rises in these steps
 	MaxClimb = 4, -- studs: highest bump the hull climbs over by itself
 	-- Models inside Workspace.World the boat cannot pass through. Everything else is passable.
@@ -30,6 +34,26 @@ return table.freeze({
 	Smoothing = 10, -- how fast the client catches up with server values (per second)
 	HideInsideMaxSize = 120, -- passable world parts (not SolidGroups) up to this size hide when they enter the cabin
 	HeadlightTag = "Headlight", -- CollectionService tag on Light instances in the cabin
+	PropellerName = "Propeller", -- Model in Submarine.Exterior that spins with the speed
+	PropellerSpin = 0.6, -- radians per second for each stud per second of speed
+	WakeTag = "PropWake", -- ParticleEmitters that bubble while the boat moves
+	WakeRate = 30, -- particles per second at full speed
+
+	-- Outside view (CameraController)
+	ExteriorName = "Exterior", -- Model in Submarine: the hull seen from outside, hidden while inside
+	Camera = table.freeze({
+		Key = Enum.KeyCode.C,
+		GamepadKey = Enum.KeyCode.ButtonX,
+		Target = Vector3.new(0, 8, 4), -- point the camera orbits, in cabin coordinates
+		Distance = 80,
+		MinPitch = -35, -- degrees
+		MaxPitch = 60,
+		StartYaw = 210,
+		StartPitch = 15,
+		KeySpeed = 90, -- degrees per second for arrow keys and the gamepad stick
+		DragSpeed = 0.35, -- degrees per pixel of mouse or finger drag
+		IdleSpin = 4, -- degrees per second while nobody touches the camera
+	}),
 
 	-- Underwater light by depth (meters). The client blends between neighbours.
 	DepthLight = table.freeze({
@@ -92,16 +116,37 @@ return table.freeze({
 		Lights = Enum.KeyCode.ButtonY,
 	}),
 
-	-- Player-facing button texts (Russian)
+	-- Player-facing texts (Russian): icon and caption for each control
+	Buttons = table.freeze({
+		Forward = table.freeze({ icon = "▲", caption = "ХОД" }),
+		Back = table.freeze({ icon = "▼", caption = "НАЗАД" }),
+		Left = table.freeze({ icon = "◀", caption = "" }),
+		Right = table.freeze({ icon = "▶", caption = "" }),
+		Rise = table.freeze({ icon = "⏫", caption = "ВСПЛЫТЬ" }),
+		Dive = table.freeze({ icon = "⏬", caption = "ГЛУБЖЕ" }),
+		Lights = table.freeze({ icon = "💡", caption = "ФАРЫ" }),
+	}),
 	Texts = table.freeze({
-		Forward = "Вперёд",
-		Back = "Назад",
-		Left = "◀",
-		Right = "▶",
-		Rise = "Всплыть",
-		Dive = "Погрузиться",
-		Lights = "Фары",
+		Title = "ПУЛЬТ ВОДИТЕЛЯ",
+		Status = "%d м · ход %d · курс %03d°",
+		View = "ВИД",
+		ViewIcon = "🎥",
+		ViewBack = "САЛОН",
+		Hint = "Сядь в кресло водителя, чтобы вести лодку",
 	}),
 
-	ButtonSize = Vector2.new(88, 64), -- pixels, big enough for a thumb
+	-- Pult look
+	ButtonSize = 62, -- pixels, square buttons big enough for a thumb
+	ButtonGap = 8,
+	Colors = table.freeze({
+		Panel = Color3.fromRGB(8, 18, 26),
+		PanelStroke = Color3.fromRGB(70, 190, 220),
+		Button = Color3.fromRGB(18, 42, 56),
+		ButtonPressed = Color3.fromRGB(40, 120, 150),
+		ButtonStroke = Color3.fromRGB(90, 200, 230),
+		Depth = Color3.fromRGB(14, 50, 52),
+		LightsOn = Color3.fromRGB(230, 170, 60),
+		Icon = Color3.fromRGB(225, 245, 255),
+		Caption = Color3.fromRGB(140, 200, 220),
+	}),
 })

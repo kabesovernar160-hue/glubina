@@ -94,6 +94,7 @@ end
 local function hideInsideCabin()
 	local half = DriverConfig.HullSize / 2
 	local centerY = DriverConfig.HullCenterHeight
+	local centerZ = DriverConfig.HullCenterBack
 	for index, part in parts do
 		local size = part.Size
 		if passable[index] and size.Magnitude < DriverConfig.HideInsideMaxSize then
@@ -101,7 +102,7 @@ local function hideInsideCabin()
 			local reach = size.Magnitude / 2
 			local inside = math.abs(position.X) < half.X + reach
 				and math.abs(position.Y - centerY) < half.Y + reach
-				and math.abs(position.Z) < half.Z + reach
+				and math.abs(position.Z - centerZ) < half.Z + reach
 			part.LocalTransparencyModifier = if inside then 1 else 0
 		end
 	end

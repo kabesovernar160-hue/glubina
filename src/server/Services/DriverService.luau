@@ -38,7 +38,23 @@ local function anyoneHasRole(): boolean
 	return false
 end
 
+local driverSeat: Seat? = nil
+
+local function findSeat(): Seat?
+	local model = SubState.findModel()
+	local found = if model then model:FindFirstChild(DriverConfig.DriverSeatName, true) else nil
+	return if found and found:IsA("Seat") then found else nil
+end
+
+-- Drives only the player in the driver's seat, and only with the Driver role
+-- (or anyone while nobody has a role yet).
 local function canDrive(player: Player): boolean
+	local seat = driverSeat
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if seat == nil or humanoid == nil or humanoid.SeatPart ~= seat then
+		return false
+	end
 	if player:GetAttribute("Role") == DriverConfig.RoleId then
 		return true
 	end
@@ -86,8 +102,10 @@ end
 
 -- True if moving the hull box by offset (studs, world space) hits something solid.
 local function blocked(offset: Vector3): boolean
-	local center = Vector3.new(posX, -depth * SubConfig.StudsPerMeter + DriverConfig.HullCenterHeight, posZ)
-	local hull = CFrame.new(center) * CFrame.Angles(0, math.rad(heading), 0)
+	local position = Vector3.new(posX, -depth * SubConfig.StudsPerMeter, posZ)
+	local hull = CFrame.new(position)
+		* CFrame.Angles(0, math.rad(heading), 0)
+		* CFrame.new(0, DriverConfig.HullCenterHeight, DriverConfig.HullCenterBack)
 	return Workspace:Blockcast(hull, DriverConfig.HullSize, offset, castParams) ~= nil
 end
 
@@ -177,6 +195,10 @@ function DriverService.start()
 		end
 	end)
 
+	driverSeat = findSeat()
+	if driverSeat == nil then
+		warn(`[DriverService] Seat "{DriverConfig.DriverSeatName}" not found in the submarine, nobody can drive`)
+	end
 	refreshSolids()
 	Workspace.ChildAdded:Connect(function(child)
 		if child.Name == DriverConfig.WorldName then
