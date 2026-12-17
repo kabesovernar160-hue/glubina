@@ -1,0 +1,11 @@
+# Roblox places: never commit
+*.rbxl
+*.rbxlx
+*.lock
+
+# Tool output
+sourcemap.json
+roblox.yml
+
+# Local Claude Code settings
+.claude/settings.local.json
