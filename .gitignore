@@ -6,6 +6,7 @@
 # Tool output
 sourcemap.json
 roblox.yml
+__pycache__/
 
 # Local Claude Code settings
 .claude/settings.local.json
