@@ -1,0 +1,23 @@
+name: Labels
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/labels.yml
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or update labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create wip --color FBCA04 --description "Кто что сейчас делает и какие файлы занял" --force
+          gh label create handoff --color 0E8A16 --description "Передача работы следующему" --force

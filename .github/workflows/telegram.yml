@@ -1,0 +1,27 @@
+name: Telegram
+
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: >-
+      github.event_name == 'push' ||
+      contains(github.event.issue.labels.*.name, 'wip') ||
+      contains(github.event.issue.labels.*.name, 'handoff')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+      - name: Send message
+        run: python3 .github/scripts/notify_telegram.py
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}

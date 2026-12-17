@@ -1,0 +1,39 @@
+name: Lint
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  STYLUA_VERSION: 2.7.0
+  SELENE_VERSION: 0.33.0
+
+jobs:
+  stylua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.STYLUA_VERSION }}
+          args: --check src
+
+  selene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Cache selene
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/selene
+          key: selene-${{ env.SELENE_VERSION }}-${{ runner.os }}
+      - name: Install selene
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install selene --version "$SELENE_VERSION" --locked
+      - name: Run selene
+        run: selene src
