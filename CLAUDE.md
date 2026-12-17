@@ -26,12 +26,24 @@
 
 **Первая версия**: 10 минут, лодка, 4 поста, Светлая вода, одно существо, одна поломка.
 
+## Решения
+
+- **Движение лодки**: салон стоит на месте, двигается мир снаружи. Вид наружу через иллюминатор и камеры. Глубина и ход лодки — числа в `SubStateService`, а не позиция модели салона.
+- **Без голоса**: голосовой чат в Roblox есть не у всех (только верифицированные 13+), поэтому игра проходится через внутриигровые метки: акустик ставит точку, водитель её видит. Метки делает зона «Карта и интерфейс».
+
 ## Решить командой
 
-- Как двигать лодку с игроками внутри. Кандидат: салон стоит на месте, двигается мир.
-- Метки для игроков без голосового чата.
-- Что делать, если игроков меньше 4.
+- Что делать, если игроков меньше 4: совмещать роли или сделать часть пульта автоматической.
 - Что находится между 4000 и 6000 м (зона в `Config/Zones` пока не задана).
+
+## Этапы
+
+- **Этап 0. Каркас** — готов: репо, Rojo, CLAUDE.md, `/start` и `/finish`, связь через Issues, Telegram, `SubStateService`.
+- **Этап 1. Прототип, около 2 недель** — сейчас. Лодка, 4 поста, «Светлая вода», одно существо, одна поломка. Потом общий плейтест: если не весело, правим механики, а не добавляем новое.
+- **Этап 2. Выход наружу**: скафандры, кислород, сканирование, флора, улучшения, зона «Сумерки».
+- **Этап 3. «Тьма»**: опасный сонар, крупные существа, голоса в рации, записи жителей.
+- **Этап 4. Отрада**: город, Голос, системы города, три концовки, кат-сцена.
+- **Этап 5. Релиз**: оптимизация под слабые телефоны (проверять их на каждом этапе), монетизация, публикация.
 
 ## Структура
 
@@ -85,6 +97,7 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 - Имена RemoteEvent только в `Net.Names`. Remotes создаёт сервер в `Net.setup()`, получать их через `Net.get()`.
 - Числа и тексты только в `src/shared/Config/`.
 - Состояние лодки (глубина, батарея, корпус, шум, энергия) меняется только через функции `SubStateService`. Клиенты читают атрибуты модели лодки через `SubState`.
+- Роль игрока — атрибут `Role` на `Player`, значение — ключ из `Config/Texts.Roles` (`Driver`, `Sonar`, `Mechanic`, `Diver`). Ставит и снимает только `CrewService`, остальные только читают.
 - Форматирование: StyLua (`stylua src`), проверка: Selene (`selene src`).
 
 ## Studio и Rojo
@@ -96,15 +109,19 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 
 ## Зоны ответственности
 
-Каждый отвечает за свою роль и её файлы. Чужие файлы только через задачу: договориться и занять файл через `wip`.
+Каждый отвечает за свою зону и её файлы. Кто какую зону взял — поле `role` в `.github/team.json`. Чужие файлы только через задачу: договориться и занять файл через `wip`.
 
-| Роль | Файлы |
-|---|---|
-| Водитель | `Services/DriverService`, `Controllers/DriverController`, `Config/Driver` |
-| Акустик | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
-| Механик | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
-| Исследователь | `Services/DiverService`, `Controllers/DiverController`, `Config/Diver` |
-| Общее ядро | `Main.*.luau`, `Loader`, `Net`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
+Зоны этапа 1:
+
+| Зона | Что делает | Файлы |
+|---|---|---|
+| Лодка и управление | движение, глубина, фары, пост водителя | `Services/DriverService`, `Controllers/DriverController`, `Config/Driver` |
+| Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
+| Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
+| Карта и интерфейс | салон и «Светлая вода» в Studio, выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
+| Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
+
+`Services/DiverService`, `Controllers/DiverController`, `Config/Diver` (выход наружу) — этап 2, пока заглушки.
 
 Общее ядро меняется только через задачу с `wip`, о которой знают все.
 
