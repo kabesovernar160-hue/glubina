@@ -69,6 +69,8 @@ src/server/   -> ServerScriptService.Server
 src/client/   -> StarterPlayer.StarterPlayerScripts.Client
   Main.client.luau            грузит Controllers/
   Controllers/                контроллеры ролей
+  Ui/                         построение экранов (без логики)
+assets/icons/                 атлас иконок и его лицензия
 .github/                      team.json, шаблон передачи, workflows, скрипт Telegram
 .claude/commands/             /start, /finish, /task, /inbox
 ```
@@ -108,6 +110,8 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 - Состояние лодки (глубина, батарея, корпус, шум, энергия) меняется только через функции `SubStateService`. Клиенты читают атрибуты модели лодки через `SubState`.
 - Роль игрока — атрибут `Role` на `Player`, значение — ключ из `Config/Texts.Roles` (`Driver`, `Sonar`, `Mechanic`, `Diver`). Ставит и снимает только `CrewService`, остальные только читают.
 - Форматирование: StyLua (`stylua src`), проверка: Selene (`selene src`).
+- Иконки в интерфейсе — только картинки из атласа `Config/Icons` (Lucide, лицензия ISC, исходники в `assets/icons/`), не эмодзи и не текстовые символы. Новая иконка: пересобрать атлас, загрузить в Roblox, обновить `Config/Icons`.
+- Код интерфейса, который только строит экран, кладём в `src/client/Ui/` (отдельно от контроллеров).
 
 ## Studio и Rojo
 
@@ -124,7 +128,7 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Config/Driver` |
+| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Ui/DriverPanel`, `Config/Driver`, `Config/Icons` |
 | Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
