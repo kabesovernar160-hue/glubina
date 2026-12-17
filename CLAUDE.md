@@ -29,6 +29,10 @@
 ## Решения
 
 - **Движение лодки**: салон стоит на месте, двигается мир снаружи. Вид наружу через иллюминатор и камеры. Глубина и ход лодки — числа в `SubStateService`, а не позиция модели салона.
+  - Салон — модель `Workspace.Submarine`, стоит в начале координат носом на -Z.
+  - Всё, что снаружи, — модель `Workspace.World` (именно `Model`) в мировых координатах, 1 stud = 1 м (`Config/Sub.StudsPerMeter`). Сервер `World` не двигает. Каждый клиент сдвигает его сам (`WorldController`) по `SubState.worldToCabin(Heading, PosX, PosZ, Depth)`.
+  - То, что двигает сервер (существа и т. п.), в `World` не класть: клиент рисует это сам, переводя мировые координаты через `SubState.worldToCabin`.
+  - Фары: объекты `Light` в салоне с тегом `Headlight` (CollectionService). Их включает `DriverController` по `LightsOn` и доле энергии на фары.
 - **Без голоса**: голосовой чат в Roblox есть не у всех (только верифицированные 13+), поэтому игра проходится через внутриигровые метки: акустик ставит точку, водитель её видит. Метки делает зона «Карта и интерфейс».
 
 ## Решить командой
@@ -115,7 +119,7 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя | `Services/DriverService`, `Controllers/DriverController`, `Config/Driver` |
+| Лодка и управление | движение, глубина, фары, пост водителя | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Config/Driver` |
 | Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
 | Карта и интерфейс | салон и «Светлая вода» в Studio, выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
