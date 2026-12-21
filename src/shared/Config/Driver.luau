@@ -54,6 +54,7 @@ return table.freeze({
 		DragSpeed = 0.35, -- degrees per pixel of mouse or finger drag
 		IdleSpin = 4, -- degrees per second while nobody touches the camera
 		MinDistance = 30, -- never closer than this to the boat (it is ~75 studs long)
+		ReturnSpeed = 1.5, -- how fast the camera moves back after an obstacle (per second)
 		WallGap = 2, -- studs kept between the camera and rocks or the sea surface
 		SurfaceY = 13, -- world Y of the sea surface
 	}),
@@ -125,48 +126,36 @@ return table.freeze({
 		table.freeze({ value = 1, label = "ПОЛНЫЙ" }),
 		table.freeze({ value = 0.5, label = "МАЛЫЙ" }),
 		table.freeze({ value = 0, label = "СТОП" }),
-		table.freeze({ value = -0.5, label = "МАЛ. НАЗАД" }),
-		table.freeze({ value = -1, label = "ПОЛН. НАЗАД" }),
+		table.freeze({ value = -0.5, label = "МАЛЫЙ\nНАЗАД" }),
+		table.freeze({ value = -1, label = "ПОЛНЫЙ\nНАЗАД" }),
 	}),
 	TelegraphStop = 3, -- index of the stop step
 
 	-- Player-facing texts (Russian)
 	Texts = table.freeze({
-		Rudder = "РУЛЬ",
-		Engine = "ХОД",
-		Depth = "ГЛУБИНА",
 		Lights = "ФАРЫ",
 		Exit = "ВСТАТЬ",
-		View = "ВИД",
+		View = "СНАРУЖИ",
 		ViewBack = "САЛОН",
-		Meters = "м",
-		Speed = "СКОР. %d",
-		Degrees = "%03d°",
+		Speed = "%d м/с",
 		Cardinals = table.freeze({ [0] = "С", [90] = "В", [180] = "Ю", [270] = "З" }),
 	}),
 
-	-- Console look
+	-- Console sizes (pixels at scale 1). Fonts and colors: Config/UiStyle.
 	Panel = table.freeze({
-		Margin = 16, -- pixels from the screen edges
-		ButtonBig = 76, -- rudder buttons
-		ButtonSmall = 58, -- depth, lights, exit, view
-		StepHeight = 34, -- telegraph step
-		CompassWidth = 380,
+		Margin = 10, -- from the screen edges
+		PlateHeight = 136,
+		Wheel = 184,
+		TelegraphDial = 210,
+		DepthDial = 164,
+		CapTurn = 76,
+		CapDepth = 64,
+		CapSmall = 58, -- stand up, view
+		CompassWidth = 330,
+		CompassHeight = 46,
 		CompassPixelsPerDegree = 3,
-		MinScale = 0.7, -- smallest UI scale on phones (thumb-sized buttons)
-		DesignHeight = 720, -- screen height the console is drawn for at scale 1
-		LabelFont = "rbxasset://fonts/families/Montserrat.json",
-		NumberFont = "rbxasset://fonts/families/RobotoMono.json",
-		Colors = table.freeze({
-			Panel = Color3.fromRGB(7, 16, 22),
-			Stroke = Color3.fromRGB(90, 210, 235),
-			Button = Color3.fromRGB(14, 36, 48),
-			Accent = Color3.fromRGB(70, 215, 245),
-			Amber = Color3.fromRGB(255, 180, 60),
-			Icon = Color3.fromRGB(225, 245, 255),
-			IconPressed = Color3.fromRGB(6, 20, 28),
-			Dim = Color3.fromRGB(120, 170, 190),
-			Track = Color3.fromRGB(30, 60, 74),
-		}),
+		TelegraphStepAngle = 48, -- degrees between telegraph sectors (as drawn on the dial)
+		WheelTurnAngle = 70, -- degrees the wheel turns while a turn button is held
+		DepthPerTurn = 100, -- meters for one full turn of the depth needle
 	}),
 })

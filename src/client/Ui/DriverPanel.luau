@@ -1,30 +1,30 @@
 --!strict
--- Driver zone, client UI: the driver's console. Pure view: builds the screen and
+-- Driver zone, client UI: the driver's console. Pure view: builds the instruments and
 -- shows state; DriverController wires input and talks to the server.
 --
 -- Layout (thumb zones on phones):
---   top center   compass tape with the heading
---   bottom left  rudder (turn left / right), lights and "stand up" above it
---   bottom right depth (rise, readout, dive) and the engine order telegraph
+--   top center   compass card behind a brass frame
+--   bottom left  steering wheel between the turn buttons, headlight switch, "stand up"
+--   bottom right engine telegraph, depth gauge, rise and dive buttons
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
-local Icons = require(Config:WaitForChild("Icons") :: ModuleScript)
+local Instruments = require(Config:WaitForChild("Instruments") :: ModuleScript)
+local UiStyle = require(Config:WaitForChild("UiStyle") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local Kit = require(script.Parent:WaitForChild("Kit") :: ModuleScript)
 
-local Style = DriverConfig.Panel
-local Colors = Style.Colors
+local Sizes = DriverConfig.Panel
+local Colors = UiStyle.Colors
 local Texts = DriverConfig.Texts
 
-local LABEL_FONT = Font.new(Style.LabelFont, Enum.FontWeight.Bold)
-local NUMBER_FONT = Font.new(Style.NumberFont, Enum.FontWeight.Bold)
-local PRESS_TWEEN = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local STEP_TWEEN = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local WHEEL_TWEEN = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local HANDLE_TWEEN = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local LABEL_TWEEN = TweenInfo.new(0.15)
 
 export type Panel = {
 	gui: ScreenGui,
@@ -40,210 +40,270 @@ export type Panel = {
 
 local DriverPanel = {}
 
--- Small helpers -------------------------------------------------------------
-
-local function corner(parent: Instance, radius: UDim)
-	local instance = Instance.new("UICorner")
-	instance.CornerRadius = radius
-	instance.Parent = parent
+-- Point on a dial: angle 0 is up, clockwise; radius and result are fractions of the dial.
+local function onDial(angle: number, radius: number): UDim2
+	local a = math.rad(angle)
+	return UDim2.fromScale(0.5 + math.sin(a) * radius, 0.5 - math.cos(a) * radius)
 end
 
-local function stroke(parent: Instance, color: Color3, transparency: number, thickness: number)
-	local instance = Instance.new("UIStroke")
-	instance.Color = color
-	instance.Transparency = transparency
-	instance.Thickness = thickness
-	instance.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	instance.Parent = parent
-end
-
--- Glassy dark panel with a thin cyan rim and a lighter top edge.
-local function panel(name: string, parent: Instance): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = name
-	frame.BackgroundColor3 = Colors.Panel
-	frame.BackgroundTransparency = 0.18
-	frame.BorderSizePixel = 0
-	corner(frame, UDim.new(0, 14))
-	stroke(frame, Colors.Stroke, 0.6, 1)
-	local shade = Instance.new("UIGradient")
-	shade.Rotation = 90
-	shade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(1, 0.25),
-	})
-	shade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 180, 190))
-	shade.Parent = frame
-	frame.Parent = parent
-	return frame
-end
-
-local function label(parent: Instance, text: string, font: Font, size: number, color: Color3): TextLabel
-	local instance = Instance.new("TextLabel")
-	instance.BackgroundTransparency = 1
-	instance.Text = text
-	instance.FontFace = font
-	instance.TextSize = size
-	instance.TextColor3 = color
-	instance.Parent = parent
-	return instance
-end
-
-local function icon(parent: Instance, name: Icons.IconName, size: number, color: Color3): ImageLabel
-	local image = Instance.new("ImageLabel")
-	image.Name = "Icon"
-	image.BackgroundTransparency = 1
-	image.AnchorPoint = Vector2.new(0.5, 0.5)
-	image.Position = UDim2.fromScale(0.5, 0.5)
-	image.Size = UDim2.fromOffset(size, size)
-	image.ImageColor3 = color
-	image.ScaleType = Enum.ScaleType.Fit
-	Icons.apply(image, name)
-	image.Parent = parent
-	return image
-end
-
--- Section header: small icon + caps label.
-local function header(parent: Instance, iconName: Icons.IconName, text: string, width: number)
-	local holder = Instance.new("Frame")
-	holder.Name = "Header"
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(width, 18)
-	local image = icon(holder, iconName, 14, Colors.Dim)
-	image.AnchorPoint = Vector2.new(0, 0.5)
-	image.Position = UDim2.fromScale(0, 0.5)
-	local text_ = label(holder, text, LABEL_FONT, 11, Colors.Dim)
-	text_.Position = UDim2.fromOffset(19, 0)
-	text_.Size = UDim2.new(1, -19, 1, 0)
-	text_.TextXAlignment = Enum.TextXAlignment.Left
-	holder.Parent = parent
-	return holder
-end
-
--- Round icon button with a press animation.
-local function iconButton(parent: Instance, name: string, iconName: Icons.IconName, size: number): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Text = ""
-	button.AutoButtonColor = false
-	button.Size = UDim2.fromOffset(size, size)
-	button.BackgroundColor3 = Colors.Button
-	button.BorderSizePixel = 0
-	corner(button, UDim.new(1, 0))
-	stroke(button, Colors.Stroke, 0.45, 1.5)
-	local gloss = Instance.new("UIGradient")
-	gloss.Rotation = 90
-	gloss.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 165, 175))
-	gloss.Parent = button
-	local scale = Instance.new("UIScale")
-	scale.Parent = button
-	icon(button, iconName, math.floor(size * 0.5), Colors.Icon)
-	button.Parent = parent
-	return button
-end
-
-local function setButtonState(button: GuiButton, active: boolean, color: Color3)
-	local image = button:FindFirstChild("Icon") :: ImageLabel?
-	local scale = button:FindFirstChildOfClass("UIScale")
-	TweenService:Create(button, PRESS_TWEEN, { BackgroundColor3 = if active then color else Colors.Button }):Play()
-	if image then
-		TweenService:Create(image, PRESS_TWEEN, { ImageColor3 = if active then Colors.IconPressed else Colors.Icon })
-			:Play()
-	end
-	if scale then
-		TweenService:Create(scale, PRESS_TWEEN, { Scale = if active then 0.93 else 1 }):Play()
-	end
-end
-
-local function caption(parent: Instance, text: string, below: GuiObject): TextLabel
-	local instance = label(parent, text, LABEL_FONT, 10, Colors.Dim)
-	instance.Name = "Caption"
-	instance.AnchorPoint = Vector2.new(0.5, 0)
-	instance.Size = UDim2.fromOffset(below.Size.X.Offset + 20, 14)
-	instance.Position = UDim2.new(
-		below.Position.X.Scale,
-		below.Position.X.Offset + below.Size.X.Offset / 2,
-		below.Position.Y.Scale,
-		below.Position.Y.Offset + below.Size.Y.Offset + 4
+-- Places a sprite drawn for a dial of `dial` pixels so that the sprite's pivot is in the center.
+local function onPivot(
+	parent: Instance,
+	name: Instruments.SpriteName,
+	dial: number,
+	size: Vector2,
+	pivot: Vector2
+): ImageLabel
+	return Kit.sprite(
+		parent,
+		name,
+		UDim2.fromScale(0.5 - pivot.X / dial, 0.5 - pivot.Y / dial),
+		UDim2.fromScale(size.X / dial, size.Y / dial)
 	)
-	return instance
 end
 
--- Compass tape ----------------------------------------------------------------
+-- Compass -------------------------------------------------------------------
 
-local function buildCompass(gui: ScreenGui): (Frame, Frame, TextLabel)
-	local width = Style.CompassWidth
-	local frame = panel("Compass", gui)
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 10)
-	frame.Size = UDim2.fromOffset(width, 58)
+local function buildCompass(gui: ScreenGui): (Frame, Frame)
+	local width, height = Sizes.CompassWidth, Sizes.CompassHeight
+	local cluster = Kit.group(gui, "Compass", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(width, height))
+	cluster.AnchorPoint = Vector2.new(0.5, 0)
 
+	-- Enamel card; the gradient makes it look like a drum.
 	local window = Instance.new("Frame")
-	window.Name = "Window"
-	window.BackgroundTransparency = 1
+	window.Name = "Card"
+	window.BorderSizePixel = 0
+	window.BackgroundColor3 = Colors.Cream
 	window.ClipsDescendants = true
-	window.Position = UDim2.fromOffset(12, 6)
-	window.Size = UDim2.new(1, -24, 0, 30)
-	window.Parent = frame
-	local fade = Instance.new("UIGradient")
-	fade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.18, 0),
-		NumberSequenceKeypoint.new(0.82, 0),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	fade.Parent = window
+	window.Position = UDim2.fromOffset(9, 9)
+	window.Size = UDim2.new(1, -18, 1, -18)
+	window.Parent = cluster
 
+	local px = Sizes.CompassPixelsPerDegree
 	-- The strip covers -180..540 degrees so it can scroll without gaps.
-	local px = Style.CompassPixelsPerDegree
-	local strip = Instance.new("Frame")
-	strip.Name = "Strip"
-	strip.BackgroundTransparency = 1
-	strip.Size = UDim2.new(0, 720 * px, 1, 0)
-	strip.Parent = window
+	local strip = Kit.group(window, "Strip", UDim2.new(), UDim2.new(0, 720 * px, 1, 0))
 	for degree = -180, 540, 5 do
 		local bearing = degree % 360
 		local x = (degree + 180) * px
 		local major = bearing % 30 == 0
 		local tick = Instance.new("Frame")
 		tick.BorderSizePixel = 0
-		tick.BackgroundColor3 = if bearing % 90 == 0 then Colors.Accent else Colors.Dim
-		tick.BackgroundTransparency = if major then 0 else 0.4
+		tick.BackgroundColor3 = Colors.Ink
 		tick.AnchorPoint = Vector2.new(0.5, 1)
 		tick.Position = UDim2.new(0, x, 1, 0)
-		tick.Size = UDim2.fromOffset(if major then 2 else 1, if major then 10 else 5)
+		tick.Size = UDim2.fromOffset(if major then 2 else 1, if major then 8 else 5)
 		tick.Parent = strip
 		if major then
 			local cardinal = Texts.Cardinals[bearing]
-			local text = label(
-				strip,
-				cardinal or tostring(bearing),
-				if cardinal then LABEL_FONT else NUMBER_FONT,
-				if cardinal then 16 else 12,
-				if cardinal then Colors.Accent else Colors.Icon
-			)
+			local color = if bearing == 0 then Colors.Red elseif cardinal then Colors.Ink else Colors.InkSoft
+			local text =
+				Kit.label(strip, cardinal or tostring(bearing), Kit.LabelFont, if cardinal then 18 else 13, color)
 			text.AnchorPoint = Vector2.new(0.5, 0)
-			text.Position = UDim2.fromOffset(x, 0)
-			text.Size = UDim2.fromOffset(40, 16)
+			text.Position = UDim2.fromOffset(x, 1)
+			text.Size = UDim2.fromOffset(40, 18)
 		end
 	end
+
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.BorderSizePixel = 0
+	shade.BackgroundColor3 = Colors.Dark
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.ZIndex = 2
+	local gradient = Instance.new("UIGradient")
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.2, 0.8),
+		NumberSequenceKeypoint.new(0.5, 1),
+		NumberSequenceKeypoint.new(0.8, 0.8),
+		NumberSequenceKeypoint.new(1, 0.15),
+	})
+	gradient.Parent = shade
+	shade.Parent = window
 
 	local marker = Instance.new("Frame")
 	marker.Name = "Marker"
 	marker.BorderSizePixel = 0
-	marker.BackgroundColor3 = Colors.Amber
-	marker.AnchorPoint = Vector2.new(0.5, 0)
-	marker.Position = UDim2.new(0.5, 0, 0, 2)
-	marker.Size = UDim2.fromOffset(2, 34)
-	marker.Parent = frame
+	marker.BackgroundColor3 = Colors.Orange
+	marker.AnchorPoint = Vector2.new(0.5, 1)
+	marker.Position = UDim2.fromScale(0.5, 1)
+	marker.Size = UDim2.fromOffset(4, 10)
+	marker.ZIndex = 3
+	marker.Parent = window
 
-	local readout = label(frame, "000°", NUMBER_FONT, 14, Colors.Amber)
-	readout.Name = "Heading"
-	readout.AnchorPoint = Vector2.new(0.5, 1)
-	readout.Position = UDim2.new(0.5, 0, 1, -3)
-	readout.Size = UDim2.fromOffset(80, 16)
+	Kit.frame(cluster, UDim2.new(), UDim2.fromScale(1, 1)).ZIndex = 4
+	return cluster, strip
+end
 
-	return frame, strip, readout
+-- Wheel, headlights, stand up -------------------------------------------------
+
+type HelmParts = {
+	cluster: Frame,
+	wheel: ImageLabel,
+	turnLeft: ImageButton,
+	turnRight: ImageButton,
+	lights: ImageButton,
+	lamp: ImageLabel,
+	exit: ImageButton,
+}
+
+local function plateCaption(parent: Instance, text: string, x: number, y: number): TextLabel
+	local caption = Kit.label(parent, text, Kit.LabelFont, 13, Colors.Cream)
+	caption.AnchorPoint = Vector2.new(0.5, 0)
+	caption.Position = UDim2.fromOffset(x, y)
+	caption.Size = UDim2.fromOffset(70, 14)
+	return caption
+end
+
+local function buildHelm(gui: ScreenGui): HelmParts
+	local wheelSize, cap, small = Sizes.Wheel, Sizes.CapTurn, Sizes.CapSmall
+	local pad, gap = 16, 6
+	local steerWidth = pad + cap + gap + wheelSize + gap + cap
+	local width = steerWidth + 14 + 56 + 10 + small + pad
+	local height = wheelSize + 6
+	local plateTop = height - Sizes.PlateHeight
+
+	local cluster =
+		Kit.group(gui, "Helm", UDim2.new(0, Sizes.Margin, 1, -Sizes.Margin), UDim2.fromOffset(width, height))
+	cluster.AnchorPoint = Vector2.new(0, 1)
+	Kit.plate(cluster, UDim2.fromOffset(0, plateTop), UDim2.fromOffset(width, Sizes.PlateHeight))
+
+	local capY = plateTop + (Sizes.PlateHeight - cap) / 2
+	local turnLeft = Kit.cap(cluster, "TurnLeft", "TurnLeft", UDim2.fromOffset(pad, capY), cap)
+	local turnRight = Kit.cap(cluster, "TurnRight", "TurnRight", UDim2.fromOffset(steerWidth - cap, capY), cap)
+	local wheel =
+		Kit.sprite(cluster, "Wheel", UDim2.fromOffset(pad + cap + gap, 0), UDim2.fromOffset(wheelSize, wheelSize))
+
+	local lightsX = steerWidth + 14
+	local lights = Instance.new("ImageButton")
+	lights.Name = "Lights"
+	lights.BackgroundTransparency = 1
+	lights.AutoButtonColor = false
+	lights.Position = UDim2.fromOffset(lightsX, plateTop + 12)
+	lights.Size = UDim2.fromOffset(56, 96)
+	Instruments.apply(lights, "ToggleOff")
+	lights.Parent = cluster
+	local lamp = Kit.sprite(cluster, "LampOff", UDim2.fromOffset(lightsX + 12, plateTop - 18), UDim2.fromOffset(32, 32))
+	plateCaption(cluster, Texts.Lights, lightsX + 28, plateTop + 110)
+
+	local exitX = lightsX + 56 + 10
+	local exit = Kit.cap(cluster, "Exit", "Exit", UDim2.fromOffset(exitX, plateTop + 34), small)
+	plateCaption(cluster, Texts.Exit, exitX + small / 2, plateTop + 110)
+
+	Kit.keyHint(turnLeft, DriverConfig.Keys.TurnLeft)
+	Kit.keyHint(turnRight, DriverConfig.Keys.TurnRight)
+	Kit.keyHint(lights, DriverConfig.Keys.Lights)
+
+	return {
+		cluster = cluster,
+		wheel = wheel,
+		turnLeft = turnLeft,
+		turnRight = turnRight,
+		lights = lights,
+		lamp = lamp,
+		exit = exit,
+	}
+end
+
+-- Telegraph and depth ---------------------------------------------------------
+
+type EngineParts = {
+	cluster: Frame,
+	steps: { GuiButton },
+	handle: Frame,
+	speed: TextLabel,
+	needle: Frame,
+	depth: TextLabel,
+	zone: TextLabel,
+	rise: ImageButton,
+	dive: ImageButton,
+}
+
+local function buildEngine(gui: ScreenGui): EngineParts
+	local dial, gauge, cap = Sizes.TelegraphDial, Sizes.DepthDial, Sizes.CapDepth
+	local pad = 14
+	local width = pad + dial + 8 + gauge + 8 + cap + pad
+	local height = dial
+	local plateTop = height - Sizes.PlateHeight
+
+	local cluster =
+		Kit.group(gui, "Engine", UDim2.new(1, -Sizes.Margin, 1, -Sizes.Margin), UDim2.fromOffset(width, height))
+	cluster.AnchorPoint = Vector2.new(1, 1)
+	Kit.plate(cluster, UDim2.fromOffset(0, plateTop), UDim2.fromOffset(width, Sizes.PlateHeight))
+
+	-- Engine telegraph (drawn 420 px wide)
+	local face = Kit.sprite(cluster, "Telegraph", UDim2.fromOffset(pad, 0), UDim2.fromOffset(dial, dial))
+	local handle = Kit.group(face, "HandlePivot", UDim2.new(), UDim2.fromScale(1, 1))
+	onPivot(handle, "SectorGlow", 420, Vector2.new(144, 120), Vector2.new(72, 170))
+	onPivot(handle, "Handle", 420, Vector2.new(120, 160), Vector2.new(60, 100))
+	onPivot(handle, "Grip", 420, Vector2.new(64, 64), Vector2.new(32, 215))
+	local steps: { GuiButton } = {}
+	for index, step in DriverConfig.Telegraph do
+		local button = Instance.new("TextButton")
+		button.Name = "Step" .. index
+		button.AutoButtonColor = false
+		button.BackgroundTransparency = 1
+		button.AnchorPoint = Vector2.new(0.5, 0.5)
+		button.Position = onDial((DriverConfig.TelegraphStop - index) * Sizes.TelegraphStepAngle, 0.274)
+		button.Size = UDim2.fromScale(0.25, 0.25)
+		button.Text = step.label
+		button.FontFace = Kit.LabelFont
+		button.TextSize = 15
+		button.LineHeight = 0.9
+		button.TextColor3 = if index == DriverConfig.TelegraphStop then Colors.Cream else Colors.Ink
+		button.ZIndex = 3
+		button.Parent = face
+		steps[index] = button
+	end
+	local speed = Kit.label(face, "", Kit.NumberFont, 13, Colors.Amber)
+	speed.Name = "Speed"
+	speed.AnchorPoint = Vector2.new(0.5, 0.5)
+	speed.Position = UDim2.fromScale(0.5, 0.762)
+	speed.Size = UDim2.fromScale(0.27, 0.11)
+
+	-- Depth gauge (drawn 320 px wide)
+	local gaugeX = pad + dial + 8
+	local depthFace =
+		Kit.sprite(cluster, "Gauge", UDim2.fromOffset(gaugeX, height - gauge - 24), UDim2.fromOffset(gauge, gauge))
+	for index = 0, 9 do
+		local text = tostring(index * Sizes.DepthPerTurn / 10)
+		local number = Kit.label(depthFace, text, Kit.LabelFont, 14, Colors.Ink)
+		number.AnchorPoint = Vector2.new(0.5, 0.5)
+		number.Position = onDial(index * 36, 0.272)
+		number.Size = UDim2.fromOffset(26, 16)
+	end
+	local depth = Kit.label(depthFace, "0", Kit.NumberFont, 16, Colors.Amber)
+	depth.Name = "Depth"
+	depth.AnchorPoint = Vector2.new(0.5, 0.5)
+	depth.Position = UDim2.fromScale(0.5, 0.634)
+	depth.Size = UDim2.fromScale(0.29, 0.13)
+	local needle = Kit.group(depthFace, "NeedlePivot", UDim2.new(), UDim2.fromScale(1, 1))
+	onPivot(needle, "Needle", 320, Vector2.new(48, 146), Vector2.new(24, 130))
+	local glass = Kit.sprite(depthFace, "Glass", UDim2.fromScale(0.08, 0.08), UDim2.fromScale(0.84, 0.84))
+	glass.ZIndex = 4
+	local zone = Kit.label(cluster, "", Kit.LabelFont, 13, Colors.Cream)
+	zone.Name = "Zone"
+	zone.AnchorPoint = Vector2.new(0.5, 1)
+	zone.Position = UDim2.fromOffset(gaugeX + gauge / 2, height - 9)
+	zone.Size = UDim2.fromOffset(gauge, 16)
+
+	local capX = gaugeX + gauge + 8
+	local rise = Kit.cap(cluster, "Rise", "Rise", UDim2.fromOffset(capX, plateTop + 1), cap)
+	local dive = Kit.cap(cluster, "Dive", "Dive", UDim2.fromOffset(capX, plateTop + 1 + cap), cap)
+	Kit.keyHint(rise, DriverConfig.Keys.Rise)
+	Kit.keyHint(dive, DriverConfig.Keys.Dive)
+
+	return {
+		cluster = cluster,
+		steps = steps,
+		handle = handle,
+		speed = speed,
+		needle = needle,
+		depth = depth,
+		zone = zone,
+		rise = rise,
+		dive = dive,
+	}
 end
 
 -- Build ----------------------------------------------------------------------
@@ -255,264 +315,82 @@ function DriverPanel.build(parent: Instance?): Panel
 	gui.Enabled = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local root = Instance.new("Frame")
-	root.Name = "Root"
-	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromScale(1, 1)
-	root.Parent = gui
-
-	local margin = Style.Margin
-	local big, small = Style.ButtonBig, Style.ButtonSmall
-
-	-- Rudder (bottom left)
-	local rudder = panel("Rudder", root)
-	rudder.AnchorPoint = Vector2.new(0, 1)
-	rudder.Position = UDim2.new(0, margin, 1, -margin)
-	rudder.Size = UDim2.fromOffset(big * 2 + 52, big + 64)
-	header(rudder, "Wheel", Texts.Rudder, 120).Position = UDim2.fromOffset(14, 8)
-	local turnLeft = iconButton(rudder, "TurnLeft", "TurnLeft", big)
-	turnLeft.Position = UDim2.fromOffset(16, 32)
-	local turnRight = iconButton(rudder, "TurnRight", "TurnRight", big)
-	turnRight.Position = UDim2.fromOffset(big + 36, 32)
-	local rudderTrack = Instance.new("Frame")
-	rudderTrack.Name = "RudderTrack"
-	rudderTrack.BorderSizePixel = 0
-	rudderTrack.BackgroundColor3 = Colors.Track
-	rudderTrack.AnchorPoint = Vector2.new(0.5, 1)
-	rudderTrack.Position = UDim2.new(0.5, 0, 1, -12)
-	rudderTrack.Size = UDim2.new(1, -40, 0, 4)
-	corner(rudderTrack, UDim.new(1, 0))
-	rudderTrack.Parent = rudder
-	local rudderDot = Instance.new("Frame")
-	rudderDot.Name = "Dot"
-	rudderDot.BorderSizePixel = 0
-	rudderDot.BackgroundColor3 = Colors.Accent
-	rudderDot.AnchorPoint = Vector2.new(0.5, 0.5)
-	rudderDot.Position = UDim2.fromScale(0.5, 0.5)
-	rudderDot.Size = UDim2.fromOffset(10, 10)
-	corner(rudderDot, UDim.new(1, 0))
-	rudderDot.Parent = rudderTrack
-
-	-- Lights and stand up (above the rudder)
-	local tools = Instance.new("Frame")
-	tools.Name = "Tools"
-	tools.BackgroundTransparency = 1
-	tools.AnchorPoint = Vector2.new(0, 1)
-	tools.Position = UDim2.new(0, margin + 8, 1, -(margin + big + 64 + 14))
-	tools.Size = UDim2.fromOffset(small * 2 + 30, small + 20)
-	tools.Parent = root
-	local lights = iconButton(tools, "Lights", "LightsOff", small)
-	lights.Position = UDim2.fromOffset(0, 0)
-	caption(tools, Texts.Lights, lights)
-	local exit = iconButton(tools, "Exit", "Exit", small)
-	exit.Position = UDim2.fromOffset(small + 24, 0)
-	caption(tools, Texts.Exit, exit)
-
-	-- Helm (bottom right): depth column + telegraph
-	local stepHeight = Style.StepHeight
-	local steps = DriverConfig.Telegraph
-	local helmHeight = 30 + #steps * (stepHeight + 4) + 30
-	local depthWidth, telegraphWidth = 96, 128
-	local helm = panel("Helm", root)
-	helm.AnchorPoint = Vector2.new(1, 1)
-	helm.Position = UDim2.new(1, -margin, 1, -margin)
-	helm.Size = UDim2.fromOffset(depthWidth + telegraphWidth + 36, helmHeight)
-
-	local depthColumn = Instance.new("Frame")
-	depthColumn.Name = "DepthColumn"
-	depthColumn.BackgroundTransparency = 1
-	depthColumn.Position = UDim2.fromOffset(12, 8)
-	depthColumn.Size = UDim2.fromOffset(depthWidth, helmHeight - 16)
-	depthColumn.Parent = helm
-	header(depthColumn, "Depth", Texts.Depth, depthWidth)
-	local rise = iconButton(depthColumn, "Rise", "Rise", small)
-	rise.Position = UDim2.fromOffset((depthWidth - small) / 2, 24)
-	local dive = iconButton(depthColumn, "Dive", "Dive", small)
-	dive.AnchorPoint = Vector2.new(0, 1)
-	dive.Position = UDim2.new(0, (depthWidth - small) / 2, 1, 0)
-	local depthValue = label(depthColumn, "0", NUMBER_FONT, 26, Colors.Icon)
-	depthValue.Name = "DepthValue"
-	depthValue.AnchorPoint = Vector2.new(1, 0.5)
-	depthValue.Position = UDim2.new(1, -24, 0.5, -6)
-	depthValue.Size = UDim2.fromOffset(depthWidth - 28, 28)
-	depthValue.TextXAlignment = Enum.TextXAlignment.Right
-	local meters = label(depthColumn, Texts.Meters, LABEL_FONT, 12, Colors.Dim)
-	meters.AnchorPoint = Vector2.new(0, 0.5)
-	meters.Position = UDim2.new(1, -20, 0.5, -2)
-	meters.Size = UDim2.fromOffset(16, 14)
-	meters.TextXAlignment = Enum.TextXAlignment.Left
-	local zoneName = label(depthColumn, "", LABEL_FONT, 9, Colors.Accent)
-	zoneName.Name = "Zone"
-	zoneName.AnchorPoint = Vector2.new(0.5, 0.5)
-	zoneName.Position = UDim2.new(0.5, 0, 0.5, 16)
-	zoneName.Size = UDim2.fromOffset(depthWidth, 12)
-	zoneName.TextScaled = true
-	local zoneTrack = Instance.new("Frame")
-	zoneTrack.Name = "ZoneTrack"
-	zoneTrack.BorderSizePixel = 0
-	zoneTrack.BackgroundColor3 = Colors.Track
-	zoneTrack.AnchorPoint = Vector2.new(0.5, 0.5)
-	zoneTrack.Position = UDim2.new(0.5, 0, 0.5, 30)
-	zoneTrack.Size = UDim2.fromOffset(depthWidth - 16, 4)
-	corner(zoneTrack, UDim.new(1, 0))
-	zoneTrack.Parent = depthColumn
-	local zoneFill = Instance.new("Frame")
-	zoneFill.Name = "Fill"
-	zoneFill.BorderSizePixel = 0
-	zoneFill.BackgroundColor3 = Colors.Accent
-	zoneFill.Size = UDim2.fromScale(0, 1)
-	corner(zoneFill, UDim.new(1, 0))
-	zoneFill.Parent = zoneTrack
-
-	local divider = Instance.new("Frame")
-	divider.BorderSizePixel = 0
-	divider.BackgroundColor3 = Colors.Stroke
-	divider.BackgroundTransparency = 0.75
-	divider.Position = UDim2.fromOffset(depthWidth + 18, 12)
-	divider.Size = UDim2.new(0, 1, 1, -24)
-	divider.Parent = helm
-
-	local telegraph = Instance.new("Frame")
-	telegraph.Name = "Telegraph"
-	telegraph.BackgroundTransparency = 1
-	telegraph.Position = UDim2.fromOffset(depthWidth + 26, 8)
-	telegraph.Size = UDim2.fromOffset(telegraphWidth, helmHeight - 16)
-	telegraph.Parent = helm
-	header(telegraph, "Gauge", Texts.Engine, telegraphWidth)
-	local stepButtons: { GuiButton } = {}
-	for index, step in steps do
-		local button = Instance.new("TextButton")
-		button.Name = "Step" .. index
-		button.AutoButtonColor = false
-		button.Text = step.label
-		button.FontFace = LABEL_FONT
-		button.TextSize = 12
-		button.TextColor3 = Colors.Dim
-		button.BackgroundColor3 = Colors.Button
-		button.BackgroundTransparency = 0.2
-		button.BorderSizePixel = 0
-		button.Position = UDim2.fromOffset(0, 22 + (index - 1) * (stepHeight + 4))
-		button.Size = UDim2.fromOffset(telegraphWidth, stepHeight)
-		corner(button, UDim.new(0, 8))
-		stroke(button, Colors.Stroke, 0.75, 1)
-		button.Parent = telegraph
-		stepButtons[index] = button
-	end
-	local speed = label(telegraph, "", NUMBER_FONT, 12, Colors.Dim)
-	speed.Name = "Speed"
-	speed.AnchorPoint = Vector2.new(0, 1)
-	speed.Position = UDim2.fromScale(0, 1)
-	speed.Size = UDim2.new(1, 0, 0, 16)
-
-	local compass, strip, headingLabel = buildCompass(gui)
-
-	-- Scale the clusters (not the full-screen root) to the screen height.
-	local uiScales: { UIScale } = {}
-	for _, cluster in { compass, rudder, tools, helm } do
-		local uiScale = Instance.new("UIScale")
-		uiScale.Parent = cluster
-		table.insert(uiScales, uiScale)
-	end
-	local function rescale()
-		local camera = Workspace.CurrentCamera
-		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-		local value = math.clamp(viewport.Y / Style.DesignHeight, Style.MinScale, 1)
-		for _, uiScale in uiScales do
-			uiScale.Scale = value
-		end
-		-- Keep the lights/exit row right above the scaled rudder.
-		tools.Position = UDim2.new(0, margin + 8 * value, 1, -(margin + (big + 64 + 14) * value))
-	end
-	rescale()
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	end
-
+	local compass, strip = buildCompass(gui)
+	local helm = buildHelm(gui)
+	local engine = buildEngine(gui)
+	Kit.autoScale({ compass, helm.cluster, engine.cluster })
 	if parent then
 		gui.Parent = parent
 	end
 
-	-- State ------------------------------------------------------------------
-
 	local holdButtons: { [string]: GuiButton } = {
-		TurnLeft = turnLeft,
-		TurnRight = turnRight,
-		Rise = rise,
-		Dive = dive,
+		TurnLeft = helm.turnLeft,
+		TurnRight = helm.turnRight,
+		Rise = engine.rise,
+		Dive = engine.dive,
 	}
-	local lightsOn = false
 	local turnInput = 0
 	local shownHeading: number? = nil
+	local shownDepth: number? = nil
 
 	local self = {} :: Panel
 	self.gui = gui
 	self.holdButtons = holdButtons
-	self.lightsButton = lights
-	self.exitButton = exit
-	self.steps = stepButtons
+	self.lightsButton = helm.lights
+	self.exitButton = helm.exit
+	self.steps = engine.steps
 
 	function self.setPressed(name: string, pressed: boolean)
 		local button = holdButtons[name]
 		if button then
-			setButtonState(button, pressed, Colors.Accent)
+			Kit.setCap(button, pressed)
 		end
 		if name == "TurnLeft" or name == "TurnRight" then
 			local direction = if name == "TurnLeft" then -1 else 1
 			turnInput = if pressed then direction else (if turnInput == direction then 0 else turnInput)
-			TweenService:Create(rudderDot, STEP_TWEEN, { Position = UDim2.fromScale(0.5 + turnInput * 0.45, 0.5) })
-				:Play()
-		elseif name == "Exit" then
-			setButtonState(exit, pressed, Colors.Accent)
+			TweenService:Create(helm.wheel, WHEEL_TWEEN, { Rotation = turnInput * Sizes.WheelTurnAngle }):Play()
 		end
 	end
 
 	function self.setTelegraph(selected: number)
-		for index, button in stepButtons do
-			local active = index == selected
-			local value = steps[index].value
-			local color = if value < 0 then Colors.Amber elseif value > 0 then Colors.Accent else Colors.Icon
-			TweenService:Create(button, STEP_TWEEN, {
-				BackgroundColor3 = if active then color else Colors.Button,
-				BackgroundTransparency = if active then 0 else 0.2,
-				TextColor3 = if active then Colors.IconPressed else Colors.Dim,
-			}):Play()
+		local angle = (DriverConfig.TelegraphStop - selected) * Sizes.TelegraphStepAngle
+		TweenService:Create(engine.handle, HANDLE_TWEEN, { Rotation = angle }):Play()
+		for index, button in engine.steps do
+			if button:IsA("TextButton") then
+				local dim = if index == selected then 0 else 0.25
+				TweenService:Create(button, LABEL_TWEEN, { TextTransparency = dim }):Play()
+			end
 		end
 	end
 
 	function self.setLights(on: boolean)
-		lightsOn = on
-		local image = lights:FindFirstChild("Icon") :: ImageLabel?
-		if image then
-			Icons.apply(image, if on then "LightsOn" else "LightsOff")
+		if helm.lights:IsA("ImageButton") then
+			Instruments.apply(helm.lights, if on then "ToggleOn" else "ToggleOff")
 		end
-		setButtonState(lights, lightsOn, Colors.Amber)
+		Instruments.apply(helm.lamp, if on then "LampOn" else "LampOff")
 	end
 
 	function self.update(dt: number, snapshot: SubState.Snapshot)
+		local follow = 1 - math.exp(-DriverConfig.Smoothing * dt)
+
 		-- Compass: bearing grows clockwise; Heading attribute grows to the left.
 		local bearing = (360 - snapshot.heading) % 360
-		local current = shownHeading
-		if current == nil then
-			current = bearing
-		else
-			local delta = (bearing - current + 180) % 360 - 180
-			current = (current + delta * (1 - math.exp(-10 * dt))) % 360
-		end
-		shownHeading = current
-		local px = Style.CompassPixelsPerDegree
-		local windowWidth = Style.CompassWidth - 24
-		strip.Position = UDim2.fromOffset(windowWidth / 2 - ((current :: number) + 180) * px, 0)
-		headingLabel.Text = string.format(Texts.Degrees, math.floor((current :: number) + 0.5) % 360)
+		local heading = shownHeading or bearing
+		heading = (heading + ((bearing - heading + 180) % 360 - 180) * follow) % 360
+		shownHeading = heading
+		local center = (Sizes.CompassWidth - 18) / 2
+		strip.Position = UDim2.fromOffset(center - (heading + 180) * Sizes.CompassPixelsPerDegree, 0)
 
-		depthValue.Text = tostring(math.floor(snapshot.depth + 0.5))
+		local meters = shownDepth or snapshot.depth
+		meters += (snapshot.depth - meters) * follow
+		shownDepth = meters
+		engine.needle.Rotation = meters / Sizes.DepthPerTurn * 360 % 360
+		engine.depth.Text = tostring(math.floor(snapshot.depth + 0.5))
 		local zone = SubState.zoneForDepth(snapshot.depth)
 		if zone then
-			zoneName.Text = zone.name
-			local span = math.max(zone.maxDepth - zone.minDepth, 1)
-			zoneFill.Size = UDim2.fromScale(math.clamp((snapshot.depth - zone.minDepth) / span, 0, 1), 1)
+			engine.zone.Text = zone.name
 		end
-		speed.Text = string.format(Texts.Speed, math.floor(math.abs(snapshot.speed) + 0.5))
+		engine.speed.Text = string.format(Texts.Speed, math.floor(math.abs(snapshot.speed) + 0.5))
 	end
 
 	self.setTelegraph(DriverConfig.TelegraphStop)

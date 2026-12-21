@@ -13,10 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
 local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
-local Icons = require(Shared:WaitForChild("Config"):WaitForChild("Icons") :: ModuleScript)
+local UiStyle = require(Shared:WaitForChild("Config"):WaitForChild("UiStyle") :: ModuleScript)
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit") :: ModuleScript)
 
 local Cam = DriverConfig.Camera
-local Colors = DriverConfig.Panel.Colors
 local localPlayer = Players.LocalPlayer
 
 local CameraController = {}
@@ -25,17 +25,16 @@ local outside = false
 local yaw = Cam.StartYaw
 local pitch = Cam.StartPitch
 local idleFor = 0
+local distance = Cam.Distance
 local toggleAction: InputAction? = nil
 local orbitAction: InputAction? = nil
-local button: TextButton? = nil
-local icon: ImageLabel? = nil
+local button: ImageButton? = nil
 local caption: TextLabel? = nil
 
 local function refreshButton()
-	if icon and caption and button then
+	if caption and button then
 		caption.Text = if outside then DriverConfig.Texts.ViewBack else DriverConfig.Texts.View
-		button.BackgroundColor3 = if outside then Colors.Accent else Colors.Button
-		icon.ImageColor3 = if outside then Colors.IconPressed else Colors.Icon
+		Kit.setCap(button, outside)
 	end
 end
 
@@ -86,6 +85,8 @@ local function setOutside(value: boolean)
 		return
 	end
 	if outside then
+		-- The world may have loaded after start(), so collect the solid groups again.
+		refreshSolids()
 		camera.CameraType = Enum.CameraType.Scriptable
 		idleFor = 0
 	else
@@ -103,69 +104,33 @@ local function buildButton(): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ViewButton"
 	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local style = DriverConfig.Panel
-	local size = style.ButtonSmall
-	local newButton = Instance.new("TextButton")
-	newButton.Name = "View"
-	newButton.Text = ""
-	newButton.AutoButtonColor = false
+	local sizes = DriverConfig.Panel
+	local size = sizes.CapSmall
+	local position = UDim2.new(1, -sizes.Margin, 0, sizes.Margin)
+	local newButton = Kit.cap(gui, "View", "View", position, size)
 	newButton.AnchorPoint = Vector2.new(1, 0)
-	newButton.Position = UDim2.new(1, -style.Margin, 0, 10)
-	newButton.Size = UDim2.fromOffset(size, size)
-	newButton.BackgroundColor3 = Colors.Button
-	newButton.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = newButton
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Colors.Stroke
-	stroke.Transparency = 0.45
-	stroke.Thickness = 1.5
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = newButton
+	Kit.keyHint(newButton, Cam.Key)
 
-	local newIcon = Instance.new("ImageLabel")
-	newIcon.Name = "Icon"
-	newIcon.BackgroundTransparency = 1
-	newIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	newIcon.Position = UDim2.fromScale(0.5, 0.5)
-	newIcon.Size = UDim2.fromOffset(math.floor(size * 0.5), math.floor(size * 0.5))
-	newIcon.ImageColor3 = Colors.Icon
-	Icons.apply(newIcon, "View")
-	newIcon.Parent = newButton
-
-	local newCaption = Instance.new("TextLabel")
+	-- No plate behind this one: a dark outline keeps the caption readable over the water.
+	local newCaption = Kit.label(newButton, DriverConfig.Texts.View, Kit.LabelFont, 12, UiStyle.Colors.Cream)
 	newCaption.Name = "Caption"
-	newCaption.BackgroundTransparency = 1
 	newCaption.AnchorPoint = Vector2.new(0.5, 0)
-	newCaption.Position = UDim2.new(0.5, 0, 1, 4)
-	newCaption.Size = UDim2.fromOffset(size + 20, 14)
-	newCaption.Text = DriverConfig.Texts.View
-	newCaption.FontFace = Font.new(style.LabelFont, Enum.FontWeight.Bold)
-	newCaption.TextSize = 10
-	newCaption.TextColor3 = Colors.Dim
-	newCaption.Parent = newButton
+	newCaption.Position = UDim2.new(0.5, 0, 1, 2)
+	newCaption.Size = UDim2.fromOffset(size, 14)
+	local outline = Instance.new("UIStroke")
+	outline.Color = UiStyle.Colors.Dark
+	outline.Transparency = 0.3
+	outline.Thickness = 1.5
+	outline.Parent = newCaption
 
-	local scale = Instance.new("UIScale")
-	scale.Parent = newButton
-	local function rescale()
-		local camera = Workspace.CurrentCamera
-		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-		scale.Scale = math.clamp(viewport.Y / style.DesignHeight, style.MinScale, 1)
-	end
-	rescale()
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	end
-
-	newButton.Parent = gui
-	button, icon, caption = newButton, newIcon, newCaption
+	Kit.autoScale({ newButton })
+	button, caption = newButton, newCaption
 	return gui
 end
 
-local function buildInput(viewButton: TextButton)
+local function buildInput(viewButton: GuiButton)
 	local context = Instance.new("InputContext")
 	context.Name = "ViewContext"
 	context.Priority = DriverConfig.InputPriority - 1
@@ -244,10 +209,10 @@ local function update(dt: number)
 	local offset = rotation:VectorToWorldSpace(Vector3.new(0, 0, Cam.Distance))
 	-- Do not go through rocks and the seabed: stop in front of the first solid part.
 	local hit = Workspace:Raycast(Cam.Target, offset, castParams)
-	if hit then
-		offset = offset.Unit * math.max(hit.Distance - Cam.WallGap, Cam.MinDistance)
-	end
-	local position = Cam.Target + offset
+	local free = if hit then math.max(hit.Distance - Cam.WallGap, Cam.MinDistance) else Cam.Distance
+	-- Come closer at once, move back smoothly: otherwise every post on the way makes it jump.
+	distance = if free < distance then free else distance + (free - distance) * (1 - math.exp(-Cam.ReturnSpeed * dt))
+	local position = Cam.Target + offset.Unit * distance
 	-- Stay under the sea surface (world Y = Cam.SurfaceY, shifted up by the depth in the cabin frame).
 	local sub = model
 	if sub then
