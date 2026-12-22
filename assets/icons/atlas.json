@@ -94,5 +94,101 @@
     "y": 384,
     "size": 128,
     "source": "lucide:armchair"
+  },
+  "Sonar": {
+    "x": 0,
+    "y": 512,
+    "size": 128,
+    "source": "lucide:radar"
+  },
+  "Oxygen": {
+    "x": 128,
+    "y": 512,
+    "size": 128,
+    "source": "lucide:wind"
+  },
+  "Repair": {
+    "x": 256,
+    "y": 512,
+    "size": 128,
+    "source": "lucide:wrench"
+  },
+  "Close": {
+    "x": 384,
+    "y": 512,
+    "size": 128,
+    "source": "lucide:x"
+  },
+  "Plus": {
+    "x": 0,
+    "y": 640,
+    "size": 128,
+    "source": "lucide:plus"
+  },
+  "Minus": {
+    "x": 128,
+    "y": 640,
+    "size": 128,
+    "source": "lucide:minus"
+  },
+  "Mark": {
+    "x": 256,
+    "y": 640,
+    "size": 128,
+    "source": "lucide:map-pin"
+  },
+  "MarkOff": {
+    "x": 384,
+    "y": 640,
+    "size": 128,
+    "source": "lucide:map-pin-off"
+  },
+  "Water": {
+    "x": 0,
+    "y": 768,
+    "size": 128,
+    "source": "lucide:droplets"
+  },
+  "Noise": {
+    "x": 128,
+    "y": 768,
+    "size": 128,
+    "source": "lucide:audio-lines"
+  },
+  "Listen": {
+    "x": 256,
+    "y": 768,
+    "size": 128,
+    "source": "lucide:ear"
+  },
+  "Clock": {
+    "x": 384,
+    "y": 768,
+    "size": 128,
+    "source": "lucide:clock"
+  },
+  "Hull": {
+    "x": 0,
+    "y": 896,
+    "size": 128,
+    "source": "lucide:shield"
+  },
+  "Power": {
+    "x": 128,
+    "y": 896,
+    "size": 128,
+    "source": "lucide:zap"
+  },
+  "Scan": {
+    "x": 256,
+    "y": 896,
+    "size": 128,
+    "source": "lucide:scan-eye"
+  },
+  "Record": {
+    "x": 384,
+    "y": 896,
+    "size": 128,
+    "source": "lucide:cassette-tape"
   }
 }

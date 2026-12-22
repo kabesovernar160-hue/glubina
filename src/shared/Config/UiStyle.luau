@@ -21,5 +21,9 @@ return table.freeze({
 		Orange = Color3.fromRGB(226, 112, 42),
 		Amber = Color3.fromRGB(255, 186, 84), -- glowing digits
 		Dark = Color3.fromRGB(20, 25, 27),
+		Brass = Color3.fromRGB(196, 150, 74), -- rims and lines drawn without a sprite
+		Phosphor = Color3.fromRGB(122, 255, 176), -- lines on the sonar tube
+		PhosphorDim = Color3.fromRGB(38, 104, 74),
+		PhosphorBack = Color3.fromRGB(7, 26, 20),
 	}),
 })
