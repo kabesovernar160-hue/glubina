@@ -1,0 +1,26 @@
+name: Telegram post
+
+# Started by hand: gh workflow run telegram-post.yml -f post=<folder in .github/posts>
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: Folder in .github/posts
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+      - name: Send post
+        run: python3 .github/scripts/post_telegram.py
+        env:
+          POST: ${{ inputs.post }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
