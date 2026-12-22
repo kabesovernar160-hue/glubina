@@ -29,21 +29,34 @@
 ## Решения
 
 - **Движение лодки**: салон стоит на месте, двигается мир снаружи. Вид наружу через иллюминатор и камеры. Глубина и ход лодки — числа в `SubStateService`, а не позиция модели салона.
-  - Салон — модель `Workspace.Submarine`, стоит в начале координат носом на -Z.
+  - Салон — модель `Workspace.Submarine`, стоит в начале координат носом на -Z. Четыре отсека с носа на корму: рубка (`Bridge`, z от -36 до -14), жилой (`Living`, до 4), машинное (`Engine`, до 22), шлюзовая (`Airlock`, до 36). Между ними перегородки с проёмами, проёмы сдвинуты относительно друг друга, чтобы лодка не просматривалась насквозь.
+  - Границы отсеков — невидимые коробки `Submarine.Compartments` (имя — отсек, атрибут `Order` — номер с носа). По ним `CabinController` прячет дальние отсеки (телефоны не тянут все сразу) и крутит двигатель. Позже по ним же считать воду.
+  - Двери `BulkheadDoor1..3` лежат в `Interior.Structure`, сейчас всегда открыты. Точка поворота (pivot) — на петле, так что их можно закрывать поворотом.
+  - Мини-подлодка «Кроха» — `Exterior.MiniSub`, стоит на палубе в `Exterior.MiniSubDock` (лебёдка `WinchDrum`, трос `TowCable`). Пульт — в шлюзовой, модель `MiniSubPost`. Пока это только модели, механики нет.
   - Всё, что снаружи, — модель `Workspace.World` (именно `Model`) в мировых координатах, 1 stud = 1 м (`Config/Sub.StudsPerMeter`). Сервер `World` не двигает. Каждый клиент сдвигает его сам (`WorldController`) по `SubState.worldToCabin(Heading, PosX, PosZ, Depth)`.
   - То, что двигает сервер (существа и т. п.), в `World` не класть: клиент рисует это сам, переводя мировые координаты через `SubState.worldToCabin`.
   - Фары: объекты `Light` в салоне с тегом `Headlight` (CollectionService). Их включает `DriverController` по `LightsOn` и доле энергии на фары. `Beam` с тем же тегом — видимый луч, просто включается и выключается.
   - Внутри `World` группы-модели. Твёрдые (`Config/Driver.SolidGroups`): `Seabed`, `Cliffs`, `Rocks`, `Pier`, `Props` — сквозь них лодка не проходит, низкие бугры переползает сама. Остальное (`Kelp`, `Coral`, `GlowPlants`, `LightShafts`, `Cable`, `Decor`) проходимое, клиент прячет его, когда оно оказывается в салоне.
   - Детали `World` без коллизий (`CanCollide = false`), обе модели `Submarine` и `World` — `ModelStreamingMode = Persistent` и `Locked`. Окна не из материала `Glass`: за ним не видно лучей и частиц.
   - Корпус снаружи — `Submarine.Exterior` (рубка, рули, винт `Propeller`, иллюминаторы). Он перекрывает салон, поэтому клиент показывает его только в виде снаружи (`CameraController`, кнопка «Вид» / C). Детали корпуса без коллизий и теней.
-  - Обстановка салона — меши в `Submarine.Interior` (без коллизий). Ходить и упираться дают простые коробки: `Submarine.Hull` (пол, стены, спрятаны за обшивкой) и невидимые детали `*Box` в моделях постов. Подвижное и меняющееся — отдельные детали: `HelmWheel`, `HatchWheel`, `PowerLever1..4` (двигатель, фары, сонар, кислород) в `Interior`, `ChargeBar<батарея>_<деление>` в `MechanicPost`, `SonarScreen` в `SonarPost`.
+  - Обстановка салона — меши в `Submarine.Interior` (без коллизий), по модели на отсек, общее (обшивка, рёбра, трубы, двери) — в `Structure`. Ходить и упираться дают простые коробки: `Submarine.Hull` (пол, стены, спрятаны за обшивкой) и невидимые детали `*Box` в моделях постов. Подвижное и меняющееся — отдельные детали: `HelmWheel`, `HatchWheel`, `PowerLever1..4` (двигатель, фары, сонар, кислород) в `Interior`, `ChargeBar<батарея>_<деление>` в `MechanicPost`, `SonarScreen` в `SonarPost`.
   - Вести лодку может только тот, кто сидит в `DriverSeat` (и с ролью `Driver`, когда роли появятся). Пульт водителя виден только ему.
-  - Точки для кода в салоне: `Submarine.Points` (`PostDriver`, `PostSonar`, `PostMechanic`, `PostDiver`, `LeakPoint1..3`, `Airlock`).
+  - Точки для кода в салоне: `Submarine.Points` (`PostDriver`, `PostSonar`, `PostMechanic`, `PostDiver`, `PostMiniSub`, `MiniSubHatch`, `Airlock`, `LeakPoint1..7`; у пробоин атрибут `Room` — отсек).
+  - Геометрия лодки строится скриптами `assets/boat/` (порядок — по алфавиту): их запускают в Studio в режиме Edit, меши потом загружаются в Roblox. Это не код игры, в `src` не класть.
+- **Заход** (первый полный, «Светлая вода»): отойти от причала → записать три сигнала (`Config/Mission.Signals`: шлюпка, водолазный колокол, пост) → вернуться к причалу и всплыть. Запись идёт, пока лодка стоит рядом с сигналом и кто-то сидит за сонаром. Поражение — корпус 0 или воздух 0. Через 14 секунд всё сбрасывается и начинается новый заход. Фаза — атрибут `Phase` на лодке (`Ready`, `Search`, `Return`, `Won`, `Lost`), ведёт её `MissionService`.
+- **Меньше 4 игроков**: пост может занять любой, пока эту роль никто не взял (`Shared/Crew.canUse`). Заделывать пробоины могут все, механик вдвое быстрее. Опасность зависит от числа игроков (`Config/Mission.CrewEase`).
+- **Шум** (`Noise`, 0–100): ход, пробоины, импульс сонара. По нему лодку находит существо. Каждый импульс слышно ещё и отдельно, далеко (`Config/Creature.PingRange`).
+- **Сонар**: без импульса акустик видит только неточные пеленги на краю экрана, импульс рисует скалы, контакты и сигнал. Касание экрана ставит метку: водитель видит её на компасе.
+- **Энергия**: 8 единиц на четырёх потребителей, до 4 на каждого. Свободные единицы экономят батарею. Доли в `SubState` = единицы / 8, норма — 2 единицы.
+- **Пробоины и вода**: пробоина — атрибут `Open` на `LeakPoint1..7`, вода по отсекам — атрибуты `Water<отсек>` на лодке. Затопленная рубка выключает сонар, машинное — половину хода. Любая пробоина точит корпус, пока её не заделают.
+- **Существо «Слухач»**: слепое, идёт на звук, боится фар. Перед атакой кружит рядом (`StalkTime`): за это время можно заглушить ход или посветить на него. Сервер (`CreatureService`) двигает точку: атрибуты `Position` (мировые координаты) и `State` на `ReplicatedStorage.Creatures.Listener`. Тело из `ReplicatedStorage.CreatureModels.Listener` рисует каждый клиент (`CreatureController`). Модель строят скрипты `assets/creatures/`, им нужен набор `assets/boat/A_K.luau`.
+- **Звук**: новый Audio API (`AudioPlayer` → `Wire` → `AudioDeviceOutput`), все звуки в `Config/Sounds`. Разовые звуки сервер шлёт событием `Cue`, короткие сообщения экипажу — событием `Message` (ключи — `Config/Mission.Texts.Messages`).
 - **Без голоса**: голосовой чат в Roblox есть не у всех (только верифицированные 13+), поэтому игра проходится через внутриигровые метки: акустик ставит точку, водитель её видит. Метки делает зона «Интерфейс».
 
 ## Решить командой
 
-- Что делать, если игроков меньше 4: совмещать роли или сделать часть пульта автоматической.
+- Насколько страшно: лёгкая жуть или настоящий хоррор.
+- Что сохраняется между заходами: улучшения лодки, журнал существ, облики.
 - Что находится между 4000 и 6000 м (зона в `Config/Zones` пока не задана).
 
 ## Этапы
@@ -62,6 +75,7 @@ default.project.json         Rojo: src -> места в Studio
 src/shared/   -> ReplicatedStorage.Shared
   Net.luau                    все имена RemoteEvent (Net.Names)
   Loader.luau                 подключает модули: init() у всех, потом start()
+  Crew.luau                   кто может занять пост, кто где сидит и стоит
   SubState.luau               контракт состояния лодки: имена атрибутов, чтение
   Config/                     все числа и тексты
 src/server/   -> ServerScriptService.Server
@@ -71,7 +85,9 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
   Main.client.luau            грузит Controllers/
   Controllers/                контроллеры ролей
   Ui/                         построение экранов (без логики)
-assets/icons/                 атлас иконок и его лицензия
+assets/icons/                 атлас иконок (build.mjs) и его лицензия
+assets/creatures/             скрипты, которые строят модели существ
+assets/boat/                  скрипты, которые строят меши лодки и салона
 assets/ui/                    атлас приборов (build.mjs) и плакаты, карта, таблички салона (decor.mjs)
 .github/                      team.json, шаблон передачи, workflows, скрипт Telegram
 .claude/commands/             /start, /finish, /task, /inbox
@@ -131,13 +147,14 @@ assets/ui/                    атлас приборов (build.mjs) и пла�
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
-| Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Controllers/SonarController`, `Config/Sonar` |
-| Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Config/Mechanic` |
+| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
+| Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Services/CreatureService`, `Controllers/SonarController`, `Controllers/CreatureController`, `Ui/SonarPanel`, `Config/Sonar`, `Config/Creature` |
+| Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Ui/PowerPanel`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
-| Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
+| Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Controllers/MissionController`, `Controllers/SoundController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Sounds` |
+| Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
-`Services/DiverService`, `Controllers/DiverController`, `Config/Diver` (выход наружу) — этап 2, пока заглушки.
+`Services/DiverService`, `Controllers/DiverController`, `Config/Diver` — сейчас только сканер в шлюзовой, выход наружу — этап 2.
 
 Общее ядро меняется только через задачу с `wip`, о которой знают все.
 
@@ -153,6 +170,7 @@ assets/ui/                    атлас приборов (build.mjs) и пла�
 - **`/task <кому> <что>`**: создаёт задачу другому участнику.
 - **`/inbox`**: проверяет входящие: новые задачи и передачи тебе, ответы в твоих issue, упоминания. Берёт задачу в работу сам, если она ясна, в твоей зоне и ты сейчас ничем не занят. Чтобы Claude ждал задачи сам, запусти в чате `/loop 10m /inbox`: проверка каждые 10 минут, пока открыт чат и включён компьютер.
 - **Telegram** (`.github/workflows/telegram.yml`): сообщает в группу о push в main, о начале и конце `wip`, о передачах, о задачах и комментариях к ним. Логины переводятся в ники по `.github/team.json`.
+- **Пост в группу с картинками**: папка `.github/posts/<имя>/` с `text.txt` (до 4096 символов) и картинками (до 10), после push — `gh workflow run telegram-post.yml -f post=<имя>`. Отправлять только с разрешения человека.
 
 **Правило**: перед правкой любого файла проверь открытые `wip` (`gh issue list --label wip --state open`). Файл из чужого `wip` не трогай: сначала договорись с владельцем.
 
