@@ -1,0 +1,95 @@
+--!strict
+-- One dive: the signals to record, how it ends, and every text about it. See CLAUDE.md.
+
+export type Signal = {
+	id: string,
+	position: Vector3, -- world coordinates (Workspace.World)
+	title: string,
+	record: string, -- what the crew hears
+}
+
+local signals: { Signal } = {
+	{
+		id = "Boat",
+		position = Vector3.new(28, -48, -210),
+		title = "ЗАПИСЬ 1. ШЛЮПКА",
+		record = "«Сонар не включаем. Оно плывёт на звук. Гребём молча»",
+	},
+	{
+		id = "Bell",
+		position = Vector3.new(18, -168, -560),
+		title = "ЗАПИСЬ 2. ВОДОЛАЗНЫЙ КОЛОКОЛ",
+		record = "«Снаружи стучат. Просят открыть. Голосом Миши. Миша сидит рядом со мной»",
+	},
+	{
+		id = "Post",
+		position = Vector3.new(-14, -197, -700),
+		title = "ЗАПИСЬ 3. ГРАНИЦА ОТРАДЫ",
+		record = "«Всем лодкам. Город закрыт. Если попросит о помощи — не отвечайте ему»",
+	},
+}
+
+return table.freeze({
+	Signals = table.freeze(signals),
+
+	-- Recording: the boat holds still next to the signal while someone listens at the sonar.
+	RecordRange = 75, -- studs from the boat to the signal
+	RecordMaxSpeed = 2, -- studs per second
+	RecordTime = 22, -- seconds
+	RecordDecay = 0.02, -- progress lost per second when the crew breaks off
+
+	-- Start: the dive begins when the boat leaves the pier.
+	StartDistance = 6, -- studs from the pier
+	-- Home: the crew wins when the boat surfaces at the pier with all records.
+	HomePosition = Vector3.new(0, 0, 0),
+	HomeRange = 60,
+	HomeDepth = 6,
+
+	-- Danger grows with every record; the way home is the worst. Index: signals done + 1.
+	Danger = table.freeze({ 0.7, 1, 1.25, 1.5 }),
+	-- A smaller crew gets a calmer sea. Index: players on board.
+	CrewEase = table.freeze({ 0.6, 0.75, 0.9, 1 }),
+
+	ResultTime = 14, -- seconds the result stays on screen before the next dive
+	UpdateInterval = 0.25,
+
+	Texts = table.freeze({
+		-- Goal line under the compass
+		Ready = "Сядьте за штурвал и отведите лодку от причала",
+		Search = "Найдите сигнал %d из %d. Акустик слышит, откуда он идёт",
+		Near = "Сигнал рядом. Остановите лодку и слушайте у сонара",
+		Recording = "Идёт запись. Не шумите",
+		Return = "Все записи у вас. Вернитесь к причалу и всплывите",
+		Won = "ВЫ ВЕРНУЛИСЬ",
+		LostTitle = "ЛОДКА НЕ ВЕРНУЛАСЬ",
+		Lost = table.freeze({
+			Hull = "Корпус не выдержал",
+			Air = "В отсеках кончился воздух",
+		}),
+		WonText = "Три записи доставлены на берег. Отрада всё ещё подаёт сигнал",
+		ResultTime = "Время под водой",
+		ResultSignals = "Записи",
+		ResultHull = "Корпус",
+		ResultPings = "Импульсы сонара",
+		NextDive = "Новое погружение через %d",
+
+		-- Short messages. Keys are sent with Net.Names.Message.
+		Messages = table.freeze({
+			Start = "Погружение началось. Следите за тишиной",
+			Leak = "Пробоина! Кто-то должен заделать её",
+			Hit = "Удар по корпусу",
+			Scrape = "Лодка задела скалу",
+			CreatureNear = "За бортом что-то движется",
+			CreatureHunt = "Оно кружит рядом. Заглушите лодку или светите на него",
+			CreatureLost = "Оно потеряло вас",
+			CreatureScared = "Свет его отогнал",
+			ScanStart = "Сканирование. Подпустите его ближе и держитесь",
+			ScanFail = "Рядом никого нет",
+			ScanDone = "Слухач. Слеп, идёт на звук, боится света фар",
+			LowBattery = "Батарея садится",
+			NoBattery = "Батарея пуста",
+			LowAir = "Мало воздуха. Дайте энергию на кислород",
+			Voice = "Рация: «Помогите. Мы ещё живы. Вернитесь». Это ваш голос",
+		}),
+	}),
+})
