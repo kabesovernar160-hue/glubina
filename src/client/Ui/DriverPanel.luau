@@ -35,6 +35,7 @@ export type Panel = {
 	setPressed: (name: string, pressed: boolean) -> (),
 	setTelegraph: (index: number) -> (),
 	setLights: (on: boolean) -> (),
+	setCourse: (point: Vector3?, exact: boolean, snapshot: SubState.Snapshot) -> (), -- exact: its depth is known
 	update: (dt: number, snapshot: SubState.Snapshot) -> (),
 }
 
@@ -64,7 +65,7 @@ end
 
 -- Compass -------------------------------------------------------------------
 
-local function buildCompass(gui: ScreenGui): (Frame, Frame)
+local function buildCompass(gui: ScreenGui): (Frame, Frame, { ImageLabel }, TextLabel)
 	local width, height = Sizes.CompassWidth, Sizes.CompassHeight
 	local cluster = Kit.group(gui, "Compass", UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(width, height))
 	cluster.AnchorPoint = Vector2.new(0.5, 0)
@@ -131,8 +132,25 @@ local function buildCompass(gui: ScreenGui): (Frame, Frame)
 	marker.ZIndex = 3
 	marker.Parent = window
 
+	-- The sonar operator's mark. Two copies, because the strip shows every bearing twice.
+	local marks: { ImageLabel } = {}
+	for index = 1, 2 do
+		local mark = Kit.icon(strip, "Mark", 26, Colors.Orange)
+		mark.Name = "Course" .. index
+		mark.Visible = false
+		mark.ZIndex = 2
+		marks[index] = mark
+	end
+	local course = Kit.label(cluster, "", Kit.LabelFont, 14, Colors.Amber)
+	course.Name = "CourseText"
+	course.AnchorPoint = Vector2.new(0.5, 0)
+	course.Position = UDim2.new(0.5, 0, 1, 1)
+	course.Size = UDim2.new(1, 80, 0, 18)
+	course.TextStrokeTransparency = 0.4
+	course.TextStrokeColor3 = Colors.Dark
+
 	Kit.frame(cluster, UDim2.new(), UDim2.fromScale(1, 1)).ZIndex = 4
-	return cluster, strip
+	return cluster, strip, marks, course
 end
 
 -- Wheel, headlights, stand up -------------------------------------------------
@@ -277,6 +295,10 @@ local function buildEngine(gui: ScreenGui): EngineParts
 	depth.AnchorPoint = Vector2.new(0.5, 0.5)
 	depth.Position = UDim2.fromScale(0.5, 0.634)
 	depth.Size = UDim2.fromScale(0.29, 0.13)
+	-- Above the needle: the number must stay readable at any depth.
+	depth.ZIndex = 3
+	depth.BackgroundTransparency = 0
+	depth.BackgroundColor3 = Colors.Dark
 	local needle = Kit.group(depthFace, "NeedlePivot", UDim2.new(), UDim2.fromScale(1, 1))
 	onPivot(needle, "Needle", 320, Vector2.new(48, 146), Vector2.new(24, 130))
 	local glass = Kit.sprite(depthFace, "Glass", UDim2.fromScale(0.08, 0.08), UDim2.fromScale(0.84, 0.84))
@@ -315,7 +337,7 @@ function DriverPanel.build(parent: Instance?): Panel
 	gui.Enabled = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local compass, strip = buildCompass(gui)
+	local compass, strip, marks, courseText = buildCompass(gui)
 	local helm = buildHelm(gui)
 	local engine = buildEngine(gui)
 	Kit.autoScale({ compass, helm.cluster, engine.cluster })
@@ -368,6 +390,32 @@ function DriverPanel.build(parent: Instance?): Panel
 			Instruments.apply(helm.lights, if on then "ToggleOn" else "ToggleOff")
 		end
 		Instruments.apply(helm.lamp, if on then "LampOn" else "LampOff")
+	end
+
+	function self.setCourse(point: Vector3?, exact: boolean, snapshot: SubState.Snapshot)
+		for _, mark in marks do
+			mark.Visible = point ~= nil
+		end
+		courseText.Visible = point ~= nil
+		if point == nil then
+			return
+		end
+		local offset = point - SubState.worldPosition(snapshot)
+		local bearing = math.deg(math.atan2(offset.X, -offset.Z)) % 360
+		-- The strip covers -180..540 degrees.
+		local copies = { bearing, if bearing < 180 then bearing + 360 else bearing - 360 }
+		for index, mark in marks do
+			mark.Position = UDim2.new(0, (copies[index] + 180) * Sizes.CompassPixelsPerDegree, 0.5, 0)
+		end
+		local distance = math.floor(Vector3.new(offset.X, 0, offset.Z).Magnitude + 0.5)
+		local rise = math.floor(offset.Y + 0.5)
+		if not exact or math.abs(rise) <= Sizes.CourseSameDepth then
+			courseText.Text = string.format(Texts.Course, distance)
+		elseif rise < 0 then
+			courseText.Text = string.format(Texts.CourseDeeper, distance, -rise)
+		else
+			courseText.Text = string.format(Texts.CourseHigher, distance, rise)
+		end
 	end
 
 	function self.update(dt: number, snapshot: SubState.Snapshot)

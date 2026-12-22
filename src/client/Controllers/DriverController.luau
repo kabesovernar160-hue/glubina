@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
@@ -35,30 +36,9 @@ local telegraph = DriverConfig.TelegraphStop
 local lastSent = { 0, 0, 0 }
 local driving = false
 
-local function anyoneHasRole(): boolean
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute("Role") ~= nil then
-			return true
-		end
-	end
-	return false
-end
-
-local function humanoid(): Humanoid?
-	local character = localPlayer.Character
-	return if character then character:FindFirstChildOfClass("Humanoid") else nil
-end
-
 -- Mirrors DriverService.canDrive: seated in the driver's seat with the right role.
 local function isDriving(): boolean
-	local current = humanoid()
-	if seat == nil or current == nil or current.SeatPart ~= seat then
-		return false
-	end
-	if localPlayer:GetAttribute("Role") == DriverConfig.RoleId then
-		return true
-	end
-	return DriverConfig.AllowAnyoneWithoutRoles and not anyoneHasRole()
+	return Crew.isSeatedAt(localPlayer, seat, DriverConfig.RoleId)
 end
 
 local function held(name: string): number
@@ -246,6 +226,7 @@ local function animate(sub: Model)
 		end
 		if panel and driving then
 			panel.update(dt, snapshot)
+			panel.setCourse(SubState.course(sub), sub:GetAttribute(Attr.CourseExact) == true, snapshot)
 		end
 	end)
 end
@@ -272,7 +253,7 @@ local function connectActions()
 		end
 	end)
 	actions.Exit.Pressed:Connect(function()
-		local current = humanoid()
+		local current = Crew.humanoid(localPlayer)
 		if current then
 			current.Sit = false
 			current.Jump = true
@@ -312,6 +293,12 @@ function DriverController.start()
 
 	watchSeat()
 	refreshPost()
+	-- A new dive starts with the telegraph at stop.
+	sub:GetAttributeChangedSignal(Attr.Phase):Connect(function()
+		if SubState.phase(sub) == "Ready" then
+			setTelegraph(DriverConfig.TelegraphStop)
+		end
+	end)
 	watchHeadlights(sub)
 	animate(sub)
 end

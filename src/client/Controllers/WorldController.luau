@@ -164,6 +164,12 @@ local function updateLight()
 	end
 end
 
+-- World to cabin for this frame, smoothed like the world itself. Things drawn by other
+-- controllers (creatures, sonar) use it so they do not slide against the rocks.
+function WorldController.transform(): CFrame
+	return SubState.worldToCabin(heading, posX, posZ, depth)
+end
+
 function WorldController.init() end
 
 function WorldController.start()

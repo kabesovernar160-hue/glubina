@@ -9,7 +9,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
+local MechanicConfig = require(Shared:WaitForChild("Config"):WaitForChild("Mechanic") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
 local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
@@ -28,15 +30,7 @@ local posZ = 0
 local speed = 0
 local depth = 0
 local sinceWrite = 0
-
-local function anyoneHasRole(): boolean
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute("Role") ~= nil then
-			return true
-		end
-	end
-	return false
-end
+local impactCallbacks: { (speed: number) -> () } = {}
 
 local driverSeat: Seat? = nil
 
@@ -46,19 +40,16 @@ local function findSeat(): Seat?
 	return if found and found:IsA("Seat") then found else nil
 end
 
--- Drives only the player in the driver's seat, and only with the Driver role
--- (or anyone while nobody has a role yet).
+-- Drives only the player in the driver's seat who may use this post, and only until the dive ends.
 local function canDrive(player: Player): boolean
-	local seat = driverSeat
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if seat == nil or humanoid == nil or humanoid.SeatPart ~= seat then
-		return false
+	local model = SubState.findModel()
+	if model then
+		local phase = SubState.phase(model)
+		if phase == "Won" or phase == "Lost" then
+			return false
+		end
 	end
-	if player:GetAttribute("Role") == DriverConfig.RoleId then
-		return true
-	end
-	return DriverConfig.AllowAnyoneWithoutRoles and not anyoneHasRole()
+	return Crew.isSeatedAt(player, driverSeat, DriverConfig.RoleId)
 end
 
 local function axis(value: unknown): number
@@ -79,12 +70,18 @@ local function powerFactor(): number
 	if snapshot.battery <= 0 then
 		return 0
 	end
-	return math.clamp(snapshot.power.engine / DriverConfig.NominalPowerShare, 0, DriverConfig.MaxPowerFactor)
+	local factor = math.clamp(snapshot.power.engine / DriverConfig.NominalPowerShare, 0, DriverConfig.MaxPowerFactor)
+	if SubState.isFlooded(SubStateService.getModel(), MechanicConfig.EngineRoom) then
+		factor *= MechanicConfig.FloodedEngineFactor
+	end
+	return factor
 end
 
 -- Solid parts of Workspace.World the hull cannot pass through.
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Include
+local overlapParams = OverlapParams.new()
+overlapParams.FilterType = Enum.RaycastFilterType.Include
 
 local function refreshSolids()
 	local solids = {}
@@ -98,15 +95,52 @@ local function refreshSolids()
 		end
 	end
 	castParams.FilterDescendantsInstances = solids
+	overlapParams.FilterDescendantsInstances = solids
+end
+
+-- The hull box in the world at the current position, facing the given heading, raised by lift studs.
+local function hullFrame(facing: number, lift: number): CFrame
+	return CFrame.new(posX, -depth * SubConfig.StudsPerMeter + lift, posZ)
+		* CFrame.Angles(0, math.rad(facing), 0)
+		* CFrame.new(0, DriverConfig.HullCenterHeight, DriverConfig.HullCenterBack)
+end
+
+-- How many studs the hull must rise to turn to this heading without swinging the bow or the
+-- tail into something it does not touch yet, or nil if the way is blocked. Parts the hull
+-- already touches do not count, so the boat can always turn away.
+local function liftForTurn(newHeading: number): number?
+	local size = DriverConfig.HullSize - Vector3.one * DriverConfig.TurnMargin * 2
+	local touching: { [BasePart]: boolean }? = nil
+	for lift = 0, DriverConfig.MaxClimb, DriverConfig.ClimbStep do
+		local after = Workspace:GetPartBoundsInBox(hullFrame(newHeading, lift), size, overlapParams)
+		if #after == 0 then
+			return lift
+		end
+		local known = touching
+		if known == nil then
+			known = {}
+			for _, part in Workspace:GetPartBoundsInBox(hullFrame(heading, 0), size, overlapParams) do
+				known[part] = true
+			end
+			touching = known
+		end
+		local free = true
+		for _, part in after do
+			if not known[part] then
+				free = false
+				break
+			end
+		end
+		if free then
+			return lift
+		end
+	end
+	return nil
 end
 
 -- True if moving the hull box by offset (studs, world space) hits something solid.
 local function blocked(offset: Vector3): boolean
-	local position = Vector3.new(posX, -depth * SubConfig.StudsPerMeter, posZ)
-	local hull = CFrame.new(position)
-		* CFrame.Angles(0, math.rad(heading), 0)
-		* CFrame.new(0, DriverConfig.HullCenterHeight, DriverConfig.HullCenterBack)
-	return Workspace:Blockcast(hull, DriverConfig.HullSize, offset, castParams) ~= nil
+	return Workspace:Blockcast(hullFrame(heading, 0), DriverConfig.HullSize, offset, castParams) ~= nil
 end
 
 -- How many studs the hull must rise to make this horizontal move (low bumps on the
@@ -138,14 +172,29 @@ local function step(dt: number)
 	local change = DriverConfig.Acceleration * dt
 	speed += math.clamp(target - speed, -change, change)
 
-	heading = (heading - turn * DriverConfig.TurnRate * control * dt) % 360
+	local newHeading = (heading - turn * DriverConfig.TurnRate * control * dt) % 360
+	if newHeading ~= heading then
+		local lift = liftForTurn(newHeading)
+		if lift then
+			-- Rise no faster than the boat normally does; the turn waits until there is room.
+			local rise = math.min(lift, DriverConfig.VerticalSpeed * SubConfig.StudsPerMeter * dt)
+			depth = math.max(depth - rise / SubConfig.StudsPerMeter, 0)
+			if rise == lift then
+				heading = newHeading
+			end
+		end
+	end
 
 	local forward = SubState.forward(heading)
 	local move = forward * speed * dt
 	if move.Magnitude > 1e-4 then
 		local lift = climbFor(move)
 		if lift == nil then
+			local impact = math.abs(speed)
 			speed = 0
+			for _, callback in impactCallbacks do
+				task.spawn(callback, impact)
+			end
 		else
 			posX += move.X
 			posZ += move.Z
@@ -175,11 +224,22 @@ local function onDriveInput(player: Player, newThrottle: unknown, newTurn: unkno
 	throttle, turn, vertical = axis(newThrottle), axis(newTurn), axis(newVertical)
 end
 
+-- Calls back with the speed (studs per second) every time the hull runs into something solid.
+function DriverService.onImpact(callback: (speed: number) -> ())
+	table.insert(impactCallbacks, callback)
+end
+
+-- Puts the boat back to the start (after SubStateService.reset).
+function DriverService.reset()
+	resetControls()
+	local snapshot = SubStateService.getSnapshot()
+	heading, posX, posZ, speed, depth = snapshot.heading, snapshot.posX, snapshot.posZ, snapshot.speed, snapshot.depth
+end
+
 function DriverService.init() end
 
 function DriverService.start()
-	local snapshot = SubStateService.getSnapshot()
-	heading, posX, posZ, speed, depth = snapshot.heading, snapshot.posX, snapshot.posZ, snapshot.speed, snapshot.depth
+	DriverService.reset()
 
 	Net.get(Net.Names.RequestDriveInput).OnServerEvent:Connect(onDriveInput)
 

@@ -4,8 +4,6 @@
 return table.freeze({
 	-- Player attribute Role value that may drive (see CrewService).
 	RoleId = "Driver",
-	-- Prototype: while nobody has a Role yet, anyone may drive.
-	AllowAnyoneWithoutRoles = true,
 	-- Only a player sitting in this Seat (inside Workspace.Submarine) drives the boat.
 	DriverSeatName = "DriverSeat",
 
@@ -21,11 +19,12 @@ return table.freeze({
 
 	-- Collisions: the whole boat (hull, sail, tail) is a box this big (studs), its center
 	-- this high above the cabin floor and this far back along +Z.
-	HullSize = Vector3.new(22, 30, 78),
+	HullSize = Vector3.new(22, 30, 111),
 	HullCenterHeight = 8,
 	HullCenterBack = 6,
 	ClimbStep = 0.5, -- studs: when a low bump blocks the way, the hull rises in these steps
 	MaxClimb = 4, -- studs: highest bump the hull climbs over by itself
+	TurnMargin = 1, -- studs cut from every side of the hull box when checking a turn, so grazing a wall is fine
 	-- Models inside Workspace.World the boat cannot pass through. Everything else is passable.
 	SolidGroups = table.freeze({ "Seabed", "Cliffs", "Rocks", "Pier", "Props" }),
 
@@ -45,7 +44,7 @@ return table.freeze({
 		Key = Enum.KeyCode.C,
 		GamepadKey = Enum.KeyCode.ButtonX,
 		Target = Vector3.new(0, 8, 4), -- point the camera orbits, in cabin coordinates
-		Distance = 80,
+		Distance = 110,
 		MinPitch = -35, -- degrees
 		MaxPitch = 60,
 		StartYaw = 210,
@@ -53,7 +52,7 @@ return table.freeze({
 		KeySpeed = 90, -- degrees per second for arrow keys and the gamepad stick
 		DragSpeed = 0.35, -- degrees per pixel of mouse or finger drag
 		IdleSpin = 4, -- degrees per second while nobody touches the camera
-		MinDistance = 30, -- never closer than this to the boat (it is ~75 studs long)
+		MinDistance = 42, -- never closer than this to the boat (it is ~110 studs long)
 		ReturnSpeed = 1.5, -- how fast the camera moves back after an obstacle (per second)
 		WallGap = 2, -- studs kept between the camera and rocks or the sea surface
 		SurfaceY = 13, -- world Y of the sea surface
@@ -138,6 +137,9 @@ return table.freeze({
 		View = "СНАРУЖИ",
 		ViewBack = "САЛОН",
 		Speed = "%d м/с",
+		Course = "МЕТКА АКУСТИКА: %d м",
+		CourseDeeper = "МЕТКА АКУСТИКА: %d м, глубже на %d м",
+		CourseHigher = "МЕТКА АКУСТИКА: %d м, выше на %d м",
 		Cardinals = table.freeze({ [0] = "С", [90] = "В", [180] = "Ю", [270] = "З" }),
 	}),
 
@@ -156,6 +158,7 @@ return table.freeze({
 		CompassPixelsPerDegree = 3,
 		TelegraphStepAngle = 48, -- degrees between telegraph sectors (as drawn on the dial)
 		WheelTurnAngle = 70, -- degrees the wheel turns while a turn button is held
+		CourseSameDepth = 8, -- meters: closer than this counts as the same depth
 		DepthPerTurn = 100, -- meters for one full turn of the depth needle
 	}),
 })
