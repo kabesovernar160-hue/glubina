@@ -10,13 +10,25 @@ local FOLDER_NAME = "Remotes"
 local Net = {}
 
 Net.Names = table.freeze({
-	-- Client asks the server to change the energy split (Mechanic).
+	-- Client asks the server to change the energy split (Mechanic): units per consumer.
 	RequestPowerSplit = "RequestPowerSplit",
 
 	-- Driver: held controls (throttle, turn, vertical), each -1..1.
 	RequestDriveInput = "RequestDriveInput",
 	-- Driver: switch headlights on or off.
 	RequestLights = "RequestLights",
+
+	-- Sonar: send an active ping.
+	RequestPing = "RequestPing",
+	-- Sonar: mark a world point for the driver (Vector3), or nil to clear it.
+	RequestCourse = "RequestCourse",
+	-- Server to clients: what the last ping saw (Sonar.Echo, see SonarService).
+	SonarEcho = "SonarEcho",
+
+	-- Server to clients: something to hear or feel right now (cue name, optional number).
+	Cue = "Cue",
+	-- Server to clients: a message from Config/Mission.Texts.Messages (key).
+	Message = "Message",
 })
 
 local function isKnown(name: string): boolean

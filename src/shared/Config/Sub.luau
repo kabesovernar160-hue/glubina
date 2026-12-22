@@ -14,8 +14,14 @@ return table.freeze({
 	BatteryMax = 100,
 	HullMax = 100,
 	NoiseMax = 100,
+	AirMax = 100,
 
-	-- Share of energy per consumer. SubStateService normalizes the sum to 1.
+	-- Rooms of the boat from the bow: names of the boxes in Submarine.Compartments.
+	Rooms = table.freeze({ "Bridge", "Living", "Engine", "Airlock" }),
+	-- A room with this much water (0..1) stops the posts inside it.
+	FloodedAt = 0.6,
+
+	-- Share of energy per consumer: 0.25 is the normal supply. The sum is never above 1.
 	DefaultPower = table.freeze({
 		engine = 0.25,
 		lights = 0.25,

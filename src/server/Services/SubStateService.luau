@@ -1,5 +1,6 @@
 --!strict
--- Owner of the submarine state contract (depth, battery, hull, noise, power split).
+-- Owner of the submarine state contract (depth, battery, hull, noise, air, water, leaks,
+-- power split, mission phase).
 -- Values are stored as attributes on the submarine model so clients can read them
 -- without remotes (see Shared/SubState). Change them ONLY through this service.
 
@@ -51,14 +52,32 @@ function SubStateService.init()
 		found = placeholder
 	end
 	model = found
+	SubStateService.reset()
+end
 
+-- Puts everything back to the start of a dive.
+function SubStateService.reset()
 	write(Attr.Depth, SubConfig.StartDepth, SubConfig.MaxDepth)
 	write(Attr.Battery, SubConfig.BatteryMax, SubConfig.BatteryMax)
 	write(Attr.Hull, SubConfig.HullMax, SubConfig.HullMax)
 	write(Attr.Noise, 0, SubConfig.NoiseMax)
+	write(Attr.Air, SubConfig.AirMax, SubConfig.AirMax)
 	SubStateService.setPowerSplit(SubConfig.DefaultPower)
 	SubStateService.setMotion(0, 0, 0, 0)
 	SubStateService.setLights(false)
+	for _, room in SubConfig.Rooms do
+		write(SubState.waterAttribute(room), 0, 1)
+	end
+	for _, point in SubState.leakPoints(getModel()) do
+		SubStateService.setLeak(point, false)
+	end
+	SubStateService.setPhase("Ready")
+	SubStateService.setSignalsDone(0)
+	SubStateService.setRecording(0)
+	SubStateService.setDiveTime(0)
+	getModel():SetAttribute(Attr.Pings, 0)
+	SubStateService.setCourse(nil)
+	SubStateService.setCreatureKnown(false)
 end
 
 function SubStateService.getModel(): Model
@@ -92,6 +111,60 @@ function SubStateService.addNoise(delta: number): number
 	return write(Attr.Noise, read(Attr.Noise) + delta, SubConfig.NoiseMax)
 end
 
+-- Positive delta freshens the air, negative uses it up. Returns the new value.
+function SubStateService.addAir(delta: number): number
+	assertFinite(delta, "air delta")
+	return write(Attr.Air, read(Attr.Air) + delta, SubConfig.AirMax)
+end
+
+-- Positive delta floods a room, negative pumps it out. Returns the new level, 0..1.
+function SubStateService.addWater(room: string, delta: number): number
+	assertFinite(delta, "water delta")
+	assert(table.find(SubConfig.Rooms, room), `unknown room "{room}"`)
+	local name = SubState.waterAttribute(room)
+	return write(name, read(name) + delta, 1)
+end
+
+-- Opens or closes a leak at one of Submarine.Points.LeakPoint*.
+function SubStateService.setLeak(point: BasePart, open: boolean)
+	point:SetAttribute(SubState.LeakAttribute, open)
+end
+
+-- Mission zone ---------------------------------------------------------------
+
+function SubStateService.setPhase(phase: SubState.Phase, lostReason: string?)
+	getModel():SetAttribute(Attr.LostReason, lostReason)
+	getModel():SetAttribute(Attr.Phase, phase)
+end
+
+function SubStateService.setSignalsDone(count: number)
+	assertFinite(count, "signals done")
+	getModel():SetAttribute(Attr.SignalsDone, count)
+end
+
+function SubStateService.setRecording(progress: number)
+	assertFinite(progress, "recording")
+	write(Attr.Recording, progress, 1)
+end
+
+function SubStateService.setDiveTime(seconds: number)
+	assertFinite(seconds, "dive time")
+	getModel():SetAttribute(Attr.DiveTime, seconds)
+end
+
+function SubStateService.countPing()
+	getModel():SetAttribute(Attr.Pings, read(Attr.Pings) + 1)
+end
+
+function SubStateService.setCourse(point: Vector3?, exact: boolean?)
+	getModel():SetAttribute(Attr.CourseExact, exact == true)
+	getModel():SetAttribute(Attr.Course, point)
+end
+
+function SubStateService.setCreatureKnown(known: boolean)
+	getModel():SetAttribute(Attr.CreatureKnown, known)
+end
+
 -- Driver zone: where the submarine is in the world. Heading in degrees
 -- (0 = facing -Z, positive turns left), position and speed in studs.
 function SubStateService.setMotion(heading: number, posX: number, posZ: number, speed: number)
@@ -111,7 +184,7 @@ function SubStateService.setLights(on: boolean)
 	getModel():SetAttribute(Attr.LightsOn, on)
 end
 
--- Shares are normalized so they sum to 1. All zeros turns every consumer off.
+-- A sum above 1 is scaled down to 1. A smaller sum stays: unused energy saves the battery.
 function SubStateService.setPowerSplit(split: PowerSplit)
 	local parts = { split.engine, split.lights, split.sonar, split.oxygen }
 	local total = 0
@@ -122,7 +195,7 @@ function SubStateService.setPowerSplit(split: PowerSplit)
 	end
 
 	local function share(value: number): number
-		return if total > 0 then value / total else 0
+		return if total > 1 then value / total else value
 	end
 
 	local current = getModel()

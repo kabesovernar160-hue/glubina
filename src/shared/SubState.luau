@@ -26,7 +26,11 @@ export type Snapshot = {
 	posZ: number,
 	speed: number,
 	lightsOn: boolean,
+	air: number,
 }
+
+-- Phases of one dive (MissionService).
+export type Phase = "Ready" | "Search" | "Return" | "Won" | "Lost"
 
 local SubState = {}
 
@@ -45,6 +49,17 @@ SubState.Attributes = table.freeze({
 	PosZ = "PosZ", -- studs, world Z
 	Speed = "Speed", -- studs per second, negative = reverse
 	LightsOn = "LightsOn", -- boolean, headlights switch
+	Air = "Air", -- 0..AirMax, air in the cabin
+	-- Mission
+	Phase = "Phase", -- string, see Phase
+	SignalsDone = "SignalsDone", -- how many signals are recorded
+	Recording = "Recording", -- 0..1, progress of the current record
+	Course = "Course", -- Vector3, the world point the sonar operator marked, or nil
+	CourseExact = "CourseExact", -- boolean, the mark is on a contact, so its depth is known
+	CreatureKnown = "CreatureKnown", -- boolean, the creature is scanned
+	DiveTime = "DiveTime", -- seconds since the start of the dive
+	Pings = "Pings", -- sonar pings sent in this dive
+	LostReason = "LostReason", -- string, key of Config/Mission.Texts.Lost
 })
 
 local Attr = SubState.Attributes
@@ -95,7 +110,59 @@ function SubState.read(model: Model): Snapshot
 		posZ = readNumber(model, Attr.PosZ),
 		speed = readNumber(model, Attr.Speed),
 		lightsOn = readBool(model, Attr.LightsOn),
+		air = readNumber(model, Attr.Air),
 	}
+end
+
+-- Water in a room, 0..1. Rooms: Config/Sub.Rooms.
+function SubState.waterAttribute(room: string): string
+	return "Water" .. room
+end
+
+function SubState.water(model: Model, room: string): number
+	return readNumber(model, SubState.waterAttribute(room))
+end
+
+function SubState.isFlooded(model: Model, room: string): boolean
+	return SubState.water(model, room) >= SubConfig.FloodedAt
+end
+
+function SubState.phase(model: Model): Phase
+	local value = model:GetAttribute(Attr.Phase)
+	return if type(value) == "string" then value :: Phase else "Ready"
+end
+
+-- True while the crew is under way: hazards and the creature act only then.
+function SubState.isDiving(model: Model): boolean
+	local phase = SubState.phase(model)
+	return phase == "Search" or phase == "Return"
+end
+
+function SubState.course(model: Model): Vector3?
+	local value = model:GetAttribute(Attr.Course)
+	return if typeof(value) == "Vector3" then value else nil
+end
+
+-- World position of the middle of the hull.
+function SubState.worldPosition(snapshot: Snapshot): Vector3
+	return Vector3.new(snapshot.posX, -snapshot.depth * SubConfig.StudsPerMeter, snapshot.posZ)
+end
+
+-- Open leaks: attribute on the LeakPoint parts in Submarine.Points.
+SubState.LeakAttribute = "Open"
+SubState.LeakPrefix = "LeakPoint"
+
+function SubState.leakPoints(model: Model): { BasePart }
+	local points: { BasePart } = {}
+	local folder = model:FindFirstChild("Points")
+	if folder then
+		for _, child in folder:GetChildren() do
+			if child:IsA("BasePart") and string.sub(child.Name, 1, #SubState.LeakPrefix) == SubState.LeakPrefix then
+				table.insert(points, child)
+			end
+		end
+	end
+	return points
 end
 
 -- Forward direction in the world for a heading in degrees (0 = -Z, positive turns left).
