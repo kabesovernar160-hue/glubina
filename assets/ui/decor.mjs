@@ -87,14 +87,21 @@ function blueprint(w, h) {
 	return o + stains(w, h, 5, 2) + `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="none" stroke="#dcebe6" stroke-width="2"/>`;
 }
 
-function dial(s, name, value, danger) {
+// Gauge face without name and needle: DialController adds both. danger: angles of the red arc.
+function dial(s, danger) {
 	const c = s / 2, R = c - 1;
 	let o = `<circle cx="${c}" cy="${c}" r="${R}" fill="#e4d6ae"/><circle cx="${c}" cy="${c}" r="${R - 5}" fill="none" stroke="#5a4320" stroke-opacity=".5" stroke-width="2"/>`;
 	const at = (r, a) => `${(c + r * Math.sin(rad(a))).toFixed(1)} ${(c - r * Math.cos(rad(a))).toFixed(1)}`;
-	o += `<path d="M${at(R - 18, danger[0])}A${R - 18} ${R - 18} 0 0 1 ${at(R - 18, danger[1])}" fill="none" stroke="#b23a22" stroke-width="9"/>`;
+	if (danger) o += `<path d="M${at(R - 18, danger[0])}A${R - 18} ${R - 18} 0 0 1 ${at(R - 18, danger[1])}" fill="none" stroke="#b23a22" stroke-width="9"/>`;
 	for (let i = 0; i <= 20; i++) { const a = -130 + i * 13; o += `<path d="M${at(R - 12, a)}L${at(R - (i % 5 ? 21 : 30), a)}" stroke="#1d2326" stroke-width="${i % 5 ? 2 : 4.5}"/>`; }
-	o += text(c, c + 44, 17, "#1d2326", name);
-	o += `<path transform="rotate(${value} ${c} ${c})" d="M${c} ${c - R + 24}L${c + 5} ${c + 16}H${c - 5}Z" fill="#a52f1a"/><circle cx="${c}" cy="${c}" r="9" fill="#3b2a12"/>`;
+	return o;
+}
+
+function clock(s) {
+	const c = s / 2, R = c - 1;
+	let o = `<circle cx="${c}" cy="${c}" r="${R}" fill="#e4d6ae"/><circle cx="${c}" cy="${c}" r="${R - 5}" fill="none" stroke="#5a4320" stroke-opacity=".5" stroke-width="2"/>`;
+	for (let i = 0; i < 60; i++) o += `<path transform="rotate(${i * 6} ${c} ${c})" d="M${c} ${c - R + 10}V${c - R + (i % 5 ? 15 : 21)}" stroke="#1d2326" stroke-width="${i % 5 ? 1.5 : 4}"/>`;
+	for (let i = 1; i <= 12; i++) o += text((c + 48 * Math.sin(rad(i * 30))).toFixed(1), (c - 48 * Math.cos(rad(i * 30)) + 7).toFixed(1), 19, "#1d2326", i);
 	return o;
 }
 
@@ -108,10 +115,11 @@ const sprites = [
 	[0, 484, 300, 420, quiet(300, 420)],
 	[684, 0, 300, 420, seal(300, 420)],
 	[304, 484, 380, 270, blueprint(380, 270)],
-	[688, 424, 164, 164, dial(164, "АТМ", -84, [70, 130])],
-	[856, 424, 164, 164, dial(164, "ЗАРЯД", 74, [-130, -80])],
-	[688, 592, 164, 164, dial(164, "O₂", 48, [-130, -70])],
-	[856, 592, 164, 164, dial(164, "°C", -30, [90, 130])],
+	// Cells of Config/Dials.Faces
+	[688, 424, 164, 164, dial(164, [70, 130])],
+	[856, 424, 164, 164, dial(164, [-130, -80])],
+	[688, 592, 164, 164, dial(164)],
+	[856, 592, 164, 164, clock(164)],
 ];
 const plates = ["ВОДИТЕЛЬ", "АКУСТИК", "МЕХАНИК", "ИССЛЕДОВАТЕЛЬ", "ШЛЮЗ", "ДВИГАТЕЛЬ", "ФАРЫ", "СОНАР", "КИСЛОРОД", "БАТАРЕЯ 1", "БАТАРЕЯ 2", "БАТАРЕЯ 3"];
 plates.forEach((name, i) => sprites.push([304 + (i % 3) * 240, 760 + Math.floor(i / 3) * 52, 236, 48, label(236, 48, name)]));
