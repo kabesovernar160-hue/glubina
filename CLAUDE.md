@@ -51,6 +51,13 @@
 - **Пробоины и вода**: пробоина — атрибут `Open` на `LeakPoint1..7`, вода по отсекам — атрибуты `Water<отсек>` на лодке. Затопленная рубка выключает сонар, машинное — половину хода. Любая пробоина точит корпус, пока её не заделают.
 - **Существо «Слухач»**: слепое, идёт на звук, боится фар. Перед атакой кружит рядом (`StalkTime`): за это время можно заглушить ход или посветить на него. Сервер (`CreatureService`) двигает точку: атрибуты `Position` (мировые координаты) и `State` на `ReplicatedStorage.Creatures.Listener`. Тело из `ReplicatedStorage.CreatureModels.Listener` рисует каждый клиент (`CreatureController`). Модель строят скрипты `assets/creatures/`, им нужен набор `assets/boat/A_K.luau`.
 - **Звук**: новый Audio API (`AudioPlayer` → `Wire` → `AudioDeviceOutput`), все звуки в `Config/Sounds`. Разовые звуки сервер шлёт событием `Cue`, короткие сообщения экипажу — событием `Message` (ключи — `Config/Mission.Texts.Messages`).
+- **Столкновения**: корпус — коробка `Config/Driver.HullSize`. Ход, подъём и поворот запрещены, если скала войдёт в неё глубже, чем сейчас, поэтому из касания всегда можно выйти. У стены корпус при повороте сползает вбок (`TurnSlide`). Если развернуться негде, водитель получает подсказку `NoRoomRise` или `NoRoomBack`. Развернуться в каньоне у дна нельзя: надо всплыть.
+- **Ремонт** — клавиша G (`Config/Mechanic.RepairKey`), своя. Roblox показывает только одну подсказку на клавишу, и на E пост механика закрывал пробоину рядом.
+- **Рация** (`RadioService`): часть `Common.RadioDial`, атрибут `Calling`. Сама включается во время захода и шумит (`Config/Radio.Noise`), пока её не выключат (E) или не ответят (R). Ответ ставит точную метку на текущую цель, но зовёт Слухача (`CreatureService.provoke`). Выключить всю механику — `Config/Radio.Enabled = false`.
+- **Живые детали** (только на клиенте, на игру не влияют):
+  - Приборы: деталь `Dial*` с `SurfaceGui.Picture`. Что показывает стрелка — `Config/Dials`, часы `DialClock` — время захода.
+  - Рыба и медузы: `SeaLifeController`, модели `ReplicatedStorage.SeaModels` строит `assets/sea/SeaLife.luau`. Рыба разбегается перед Слухачом: пустая вода — знак, что он рядом.
+  - Настроение: `MoodController`. Крен в поворотах, капель на глубине. Модель с тегом `Swing` качается вокруг своего pivot. После удара мигают лампы из `Submarine.Lights`.
 - **Без голоса**: голосовой чат в Roblox есть не у всех (только верифицированные 13+), поэтому игра проходится через внутриигровые метки: акустик ставит точку, водитель её видит. Метки делает зона «Интерфейс».
 
 ## Решить командой
@@ -87,6 +94,7 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
   Ui/                         построение экранов (без логики)
 assets/icons/                 атлас иконок (build.mjs) и его лицензия
 assets/creatures/             скрипты, которые строят модели существ
+assets/sea/                   скрипт, который строит рыб и медуз
 assets/boat/                  скрипты, которые строят меши лодки и салона
 assets/ui/                    атлас приборов (build.mjs) и плакаты, карта, таблички салона (decor.mjs)
 .github/                      team.json, шаблон передачи, workflows, скрипт Telegram
@@ -147,11 +155,11 @@ assets/ui/                    атлас приборов (build.mjs) и пла�
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
-| Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Services/CreatureService`, `Controllers/SonarController`, `Controllers/CreatureController`, `Ui/SonarPanel`, `Config/Sonar`, `Config/Creature` |
+| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Controllers/DialController`, `Controllers/MoodController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Dials`, `Config/Mood`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
+| Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Services/CreatureService`, `Controllers/SonarController`, `Controllers/CreatureController`, `Controllers/SeaLifeController`, `Ui/SonarPanel`, `Config/Sonar`, `Config/Creature`, `Config/SeaLife` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Ui/PowerPanel`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
-| Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Controllers/MissionController`, `Controllers/SoundController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Sounds` |
+| Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Services/RadioService`, `Controllers/MissionController`, `Controllers/SoundController`, `Controllers/RadioController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Radio`, `Config/Sounds` |
 | Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
 `Services/DiverService`, `Controllers/DiverController`, `Config/Diver` — сейчас только сканер в шлюзовой, выход наружу — этап 2.
