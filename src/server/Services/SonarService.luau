@@ -15,6 +15,7 @@ local SonarConfig = require(Config:WaitForChild("Sonar") :: ModuleScript)
 local SubConfig = require(Config:WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
 local MechanicService = require(script.Parent:WaitForChild("MechanicService") :: ModuleScript)
+local RadioService = require(script.Parent:WaitForChild("RadioService") :: ModuleScript)
 local SubStateService = require(script.Parent:WaitForChild("SubStateService") :: ModuleScript)
 
 local NOISE_INTERVAL = 0.2
@@ -129,6 +130,7 @@ local function updateNoise(dt: number)
 	local snapshot = SubStateService.getSnapshot()
 	local target = math.abs(snapshot.speed) / DriverConfig.MaxSpeed * SonarConfig.NoiseEngine
 		+ MechanicService.openLeakCount() * SonarConfig.NoiseLeak
+		+ RadioService.noise()
 	target = math.min(target, SubConfig.NoiseMax)
 	local change = math.clamp(target - snapshot.noise, -SonarConfig.NoiseFall * dt, SonarConfig.NoiseRise * dt)
 	if change ~= 0 then

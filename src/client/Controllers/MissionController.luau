@@ -23,7 +23,8 @@ local MESSAGE_TIME = 5
 local RECORD_TIME = 11
 local GOAL_INTERVAL = 0.2
 -- Messages that must stand out.
-local URGENT = { Leak = true, Hit = true, CreatureHunt = true, NoBattery = true, LowAir = true, LowBattery = true }
+local URGENT =
+	{ Leak = true, Hit = true, CreatureHunt = true, NoBattery = true, LowAir = true, LowBattery = true, RadioOn = true }
 
 local MissionController = {}
 
@@ -98,10 +99,10 @@ function MissionController.start()
 		return
 	end
 
-	Net.get(Net.Names.Message).OnClientEvent:Connect(function(key: string)
+	Net.get(Net.Names.Message).OnClientEvent:Connect(function(key: string, name: string?)
 		local text = (Texts.Messages :: { [string]: string })[key]
 		if text then
-			view.showMessage(text, MESSAGE_TIME, URGENT[key] == true)
+			view.showMessage(if name then string.format(text, name) else text, MESSAGE_TIME, URGENT[key] == true)
 		end
 	end)
 

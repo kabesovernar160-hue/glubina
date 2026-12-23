@@ -13,6 +13,7 @@ local CreatureService = require(Services:WaitForChild("CreatureService") :: Modu
 local DiverService = require(Services:WaitForChild("DiverService") :: ModuleScript)
 local DriverService = require(Services:WaitForChild("DriverService") :: ModuleScript)
 local MechanicService = require(Services:WaitForChild("MechanicService") :: ModuleScript)
+local RadioService = require(Services:WaitForChild("RadioService") :: ModuleScript)
 local SonarService = require(Services:WaitForChild("SonarService") :: ModuleScript)
 local SubStateService = require(Services:WaitForChild("SubStateService") :: ModuleScript)
 
@@ -34,6 +35,7 @@ local function reset()
 	SonarService.reset()
 	CreatureService.reset()
 	DiverService.reset()
+	RadioService.reset()
 end
 
 local function finish(phase: SubState.Phase, reason: string?)
