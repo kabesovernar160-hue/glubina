@@ -25,6 +25,11 @@ return table.freeze({
 	ClimbStep = 0.5, -- studs: when a low bump blocks the way, the hull rises in these steps
 	MaxClimb = 4, -- studs: highest bump the hull climbs over by itself
 	TurnMargin = 1, -- studs cut from every side of the hull box when checking a turn, so grazing a wall is fine
+	TurnSlide = 0.6, -- studs the hull slides along a wall for one step of a turn
+	NoRoomAfter = 0.8, -- seconds the wheel is held in vain before the driver gets a hint
+	NoRoomRepeat = 8, -- seconds between hints
+	NoRoomDepth = 6, -- meters: deeper than this the hint is to rise, above it to back off
+	MaxPenetration = 10, -- studs: how deep into the hull box the check looks (less than half of its width)
 	-- Models inside Workspace.World the boat cannot pass through. Everything else is passable.
 	SolidGroups = table.freeze({ "Seabed", "Cliffs", "Rocks", "Pier", "Props" }),
 

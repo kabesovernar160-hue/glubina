@@ -30,6 +30,8 @@ local posZ = 0
 local speed = 0
 local depth = 0
 local sinceWrite = 0
+local stuckFor = 0 -- seconds the wheel is held without room to turn
+local nextNoRoom = 0
 local impactCallbacks: { (speed: number) -> () } = {}
 
 local driverSeat: Seat? = nil
@@ -105,42 +107,93 @@ local function hullFrame(facing: number, lift: number): CFrame
 		* CFrame.new(0, DriverConfig.HullCenterHeight, DriverConfig.HullCenterBack)
 end
 
+-- True if a solid part is inside the hull box shrunk by margin studs on every side.
+local function overlaps(frame: CFrame, margin: number): boolean
+	local size = DriverConfig.HullSize - Vector3.one * margin * 2
+	for _, part in Workspace:GetPartBoundsInBox(frame, size, overlapParams) do
+		if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+			-- The bounds of a ball are a box; the corners of that box are open water.
+			local center = frame:PointToObjectSpace(part.Position)
+			local nearest = center:Max(-size / 2):Min(size / 2)
+			local radius = math.min(part.Size.X, part.Size.Y, part.Size.Z) / 2
+			if (center - nearest).Magnitude < radius then
+				return true
+			end
+		else
+			return true
+		end
+	end
+	return false
+end
+
+-- How deep something solid is in the hull box, in whole studs. TurnMargin or less is only a graze.
+local function penetration(frame: CFrame): number
+	for margin = DriverConfig.TurnMargin, DriverConfig.MaxPenetration do
+		if not overlaps(frame, margin) then
+			return margin
+		end
+	end
+	return DriverConfig.MaxPenetration + 1
+end
+
+-- How high the hull can climb over a bump: at the surface there is no room above.
+local function maxClimb(): number
+	return math.min(DriverConfig.MaxClimb, depth * SubConfig.StudsPerMeter)
+end
+
 -- How many studs the hull must rise to turn to this heading without swinging the bow or the
--- tail into something it does not touch yet, or nil if the way is blocked. Parts the hull
--- already touches do not count, so the boat can always turn away.
+-- tail into something, or nil if the way is blocked. If the hull already touches something,
+-- it may turn as long as it does not get deeper, so the boat can always turn away.
 local function liftForTurn(newHeading: number): number?
-	local size = DriverConfig.HullSize - Vector3.one * DriverConfig.TurnMargin * 2
-	local touching: { [BasePart]: boolean }? = nil
-	for lift = 0, DriverConfig.MaxClimb, DriverConfig.ClimbStep do
-		local after = Workspace:GetPartBoundsInBox(hullFrame(newHeading, lift), size, overlapParams)
-		if #after == 0 then
+	local now: number? = nil
+	for lift = 0, maxClimb(), DriverConfig.ClimbStep do
+		local frame = hullFrame(newHeading, lift)
+		if not overlaps(frame, DriverConfig.TurnMargin) then
 			return lift
 		end
-		local known = touching
-		if known == nil then
-			known = {}
-			for _, part in Workspace:GetPartBoundsInBox(hullFrame(heading, 0), size, overlapParams) do
-				known[part] = true
-			end
-			touching = known
-		end
-		local free = true
-		for _, part in after do
-			if not known[part] then
-				free = false
-				break
-			end
-		end
-		if free then
+		local current = now or penetration(hullFrame(heading, 0))
+		now = current
+		if current > DriverConfig.TurnMargin and penetration(frame) <= current then
 			return lift
 		end
 	end
 	return nil
 end
 
+-- When the bow or the tail rubs against a wall, the hull slides aside and keeps turning.
+-- Returns the slide (studs, world space), or nil if there is no room.
+local function slideForTurn(newHeading: number): Vector3?
+	local frame = hullFrame(newHeading, 0)
+	local current = penetration(hullFrame(heading, 0))
+	local slide = DriverConfig.TurnSlide
+	for _, offset in { frame.RightVector, -frame.RightVector, frame.LookVector, -frame.LookVector } do
+		if penetration(frame + offset * slide) <= current then
+			return offset * slide
+		end
+	end
+	return nil
+end
+
+-- Tells the driver why the wheel does nothing.
+local function reportNoRoom(dt: number)
+	stuckFor += dt
+	local player = driver
+	if player and stuckFor >= DriverConfig.NoRoomAfter and os.clock() >= nextNoRoom then
+		nextNoRoom = os.clock() + DriverConfig.NoRoomRepeat
+		local key = if depth > DriverConfig.NoRoomDepth then "NoRoomRise" else "NoRoomBack"
+		Net.get(Net.Names.Message):FireClient(player, key)
+	end
+end
+
 -- True if moving the hull box by offset (studs, world space) hits something solid.
 local function blocked(offset: Vector3): boolean
-	return Workspace:Blockcast(hullFrame(heading, 0), DriverConfig.HullSize, offset, castParams) ~= nil
+	local frame = hullFrame(heading, 0)
+	if Workspace:Blockcast(frame, DriverConfig.HullSize, offset, castParams) then
+		return true
+	end
+	-- The cast does not see what the hull already touches: do not go deeper into it.
+	local after = frame + offset
+	return overlaps(after, DriverConfig.TurnMargin) and penetration(after) > penetration(frame)
 end
 
 -- How many studs the hull must rise to make this horizontal move (low bumps on the
@@ -149,7 +202,7 @@ local function climbFor(move: Vector3): number?
 	if not blocked(move) then
 		return 0
 	end
-	for lift = DriverConfig.ClimbStep, DriverConfig.MaxClimb, DriverConfig.ClimbStep do
+	for lift = DriverConfig.ClimbStep, maxClimb(), DriverConfig.ClimbStep do
 		local up = Vector3.new(0, lift, 0)
 		if not blocked(up) and not blocked(move + up) then
 			return lift
@@ -178,9 +231,22 @@ local function step(dt: number)
 		if lift then
 			-- Rise no faster than the boat normally does; the turn waits until there is room.
 			local rise = math.min(lift, DriverConfig.VerticalSpeed * SubConfig.StudsPerMeter * dt)
-			depth = math.max(depth - rise / SubConfig.StudsPerMeter, 0)
 			if rise == lift then
+				depth = math.max(depth - rise / SubConfig.StudsPerMeter, 0)
 				heading = newHeading
+			elseif not blocked(Vector3.new(0, rise, 0)) then
+				depth = math.max(depth - rise / SubConfig.StudsPerMeter, 0)
+			end
+			stuckFor = 0
+		else
+			local slide = slideForTurn(newHeading)
+			if slide then
+				heading = newHeading
+				posX += slide.X
+				posZ += slide.Z
+				stuckFor = 0
+			else
+				reportNoRoom(dt)
 			end
 		end
 	end
