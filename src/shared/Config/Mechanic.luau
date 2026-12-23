@@ -39,6 +39,10 @@ return table.freeze({
 	RepairTime = 4, -- seconds to hold
 	RepairTimeMechanic = 2, -- the mechanic is faster
 	RepairRange = 9,
+	-- A key of its own: only one prompt per key is shown, so a post would hide the leak. F is taken by
+	-- the lights and the sonar mark.
+	RepairKey = Enum.KeyCode.G,
+	RepairGamepadKey = Enum.KeyCode.ButtonB,
 	RepairHull = 2, -- hull percent restored by a repair
 
 	-- Hitting rocks (DriverService reports the speed)

@@ -103,6 +103,8 @@ local function buildPrompts()
 		prompt.ActionText = Texts.PromptLeak
 		prompt.ObjectText = Texts.LeakPlace
 		prompt.HoldDuration = MechanicConfig.RepairTime
+		prompt.KeyboardKeyCode = MechanicConfig.RepairKey
+		prompt.GamepadKeyCode = MechanicConfig.RepairGamepadKey
 		prompt.MaxActivationDistance = MechanicConfig.RepairRange
 		prompt.RequiresLineOfSight = false
 		prompt.Enabled = isOpen(point)
