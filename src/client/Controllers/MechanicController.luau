@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local MechanicConfig = require(Config:WaitForChild("Mechanic") :: ModuleScript)
+local MoodConfig = require(Config:WaitForChild("Mood") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubConfig = require(Config:WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
@@ -234,6 +235,8 @@ local function collectLamps(sub: Model): { Lamp }
 	return lamps
 end
 
+local blinkUntil = 0 -- lamps blink after a hit
+
 local function updateLamps(sub: Model, lamps: { Lamp }, battery: number)
 	local alarms: { [string]: boolean } = {}
 	for _, point in SubState.leakPoints(sub) do
@@ -247,6 +250,9 @@ local function updateLamps(sub: Model, lamps: { Lamp }, battery: number)
 	local supply = math.clamp(battery / MechanicConfig.LowBattery, 0.12, 1)
 	if supply < 1 and math.noise(now * 7) > 0.25 then
 		supply *= 0.45
+	end
+	if now < blinkUntil and math.noise(now * 16) > -0.1 then
+		supply *= 0.12
 	end
 	for _, lamp in lamps do
 		local light = lamp.light
@@ -336,6 +342,12 @@ function MechanicController.start()
 	local water = buildWater(sub)
 	local levels: { [string]: number } = {}
 	local lamps = collectLamps(sub)
+	Net.get(Net.Names.Cue).OnClientEvent:Connect(function(name: string)
+		local seconds = (MoodConfig.BlinkTime :: { [string]: number })[name]
+		if seconds then
+			blinkUntil = os.clock() + seconds
+		end
+	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		updateWater(sub, water, levels, dt)
 		updateLamps(sub, lamps, SubState.read(sub).battery)

@@ -7,7 +7,10 @@ return table.freeze({
 		Sea = table.freeze({ asset = "rbxassetid://9112889917", volume = 0.5, speed = 1 }),
 		Engine = table.freeze({ asset = "rbxassetid://9112777364", volume = 0.55, speed = 1.1 }),
 		Leak = table.freeze({ asset = "rbxassetid://9120551479", volume = 0.35, speed = 1.7 }),
+		Drip = table.freeze({ asset = "rbxassetid://9120526794", volume = 0.22, speed = 0.9 }),
 	}),
+	-- The radio on the bridge: heard from where it stands
+	RadioLoop = table.freeze({ asset = "rbxassetid://9118023297", volume = 0.8, speed = 0.8 }),
 	-- One-shots by cue name (Net.Names.Cue)
 	Cues = table.freeze({
 		Ping = table.freeze({ assets = { "rbxasset://sounds/electronicpingshort.wav" }, volume = 0.6, speed = 0.55 }),
@@ -24,6 +27,12 @@ return table.freeze({
 			volume = 0.8,
 			speed = 0.5,
 		}),
+		Radio = table.freeze({
+			assets = { "rbxassetid://9113733528", "rbxassetid://9113734204" },
+			volume = 0.7,
+			speed = 0.55,
+		}),
+		RadioSwitch = table.freeze({ assets = { "rbxassetid://9118027586" }, volume = 0.5, speed = 1 }),
 		Voice = table.freeze({ assets = { "rbxassetid://9114628321" }, volume = 0.6, speed = 0.75 }),
 	}),
 	CreakMin = 25, -- seconds between creaks of the hull

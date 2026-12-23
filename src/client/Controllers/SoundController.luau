@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
+local MoodConfig = require(Config:WaitForChild("Mood") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local Sounds = require(Config:WaitForChild("Sounds") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
@@ -120,6 +121,7 @@ function SoundController.start()
 			Sea = 1,
 			Engine = (0.18 + 0.82 * speed) * alive,
 			Leak = math.min(leaks, 3) / 2,
+			Drip = math.clamp((snapshot.depth - MoodConfig.DripStart) / MoodConfig.DripFull, 0, 1),
 		}
 		for name, player in loops do
 			local base = (Sounds.Loops :: { [string]: { volume: number } })[name].volume
