@@ -59,6 +59,10 @@ local function sendControls()
 end
 
 local function setTelegraph(index: number)
+	local sub = model
+	if sub and SubState.phase(sub) == "Descent" then
+		index = DriverConfig.TelegraphStop
+	end
 	telegraph = math.clamp(index, 1, #DriverConfig.Telegraph)
 	if panel then
 		panel.setTelegraph(telegraph)
@@ -301,9 +305,10 @@ function DriverController.start()
 
 	watchSeat()
 	refreshPost()
-	-- A new dive starts with the telegraph at stop.
+	-- A new dive starts with the telegraph at stop; in the shaft the helm does nothing.
 	sub:GetAttributeChangedSignal(Attr.Phase):Connect(function()
-		if SubState.phase(sub) == "Ready" then
+		local phase = SubState.phase(sub)
+		if phase == "Ready" or phase == "Descent" or phase == "Lost" then
 			setTelegraph(DriverConfig.TelegraphStop)
 		end
 	end)

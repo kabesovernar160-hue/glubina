@@ -25,8 +25,8 @@ export type Panel = {
 	setProgress: (value: number?) -> (), -- 0..1, nil hides the bar
 	showMessage: (text: string, seconds: number, urgent: boolean) -> (),
 	showRecord: (title: string, text: string, seconds: number) -> (),
-	showResult: (won: boolean, text: string, rows: { Row }) -> (),
-	setCountdown: (seconds: number) -> (),
+	showResult: (won: boolean, heading: string, text: string, rows: { Row }) -> (),
+	setCountdown: (seconds: number, again: boolean) -> (), -- again: from the last way down
 	hideResult: () -> (),
 }
 
@@ -195,8 +195,8 @@ function MissionPanel.build(parent: Instance?): Panel
 		end)
 	end
 
-	function self.showResult(won: boolean, text: string, rows: { Row })
-		title.Text = if won then Texts.Won else Texts.LostTitle
+	function self.showResult(won: boolean, heading: string, text: string, rows: { Row })
+		title.Text = heading
 		title.TextColor3 = if won then Colors.Amber else Colors.Red
 		reason.Text = text
 		list:ClearAllChildren()
@@ -217,8 +217,8 @@ function MissionPanel.build(parent: Instance?): Panel
 		result.Visible = true
 	end
 
-	function self.setCountdown(seconds: number)
-		countdown.Text = string.format(Texts.NextDive, seconds)
+	function self.setCountdown(seconds: number, again: boolean)
+		countdown.Text = string.format(if again then Texts.NextTry else Texts.NextDive, seconds)
 	end
 
 	function self.hideResult()

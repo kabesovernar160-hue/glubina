@@ -122,7 +122,7 @@ function SoundController.start()
 			Engine = (0.18 + 0.82 * speed) * alive,
 			Leak = math.min(leaks, 3) / 2,
 			Breath = if Crew.isOutside(Players.LocalPlayer) then 1 else 0,
-			Drip = math.clamp((snapshot.depth - MoodConfig.DripStart) / MoodConfig.DripFull, 0, 1),
+			Drip = math.clamp((snapshot.meters - MoodConfig.DripStart) / MoodConfig.DripFull, 0, 1),
 		}
 		for name, player in loops do
 			local base = (Sounds.Loops :: { [string]: { volume: number } })[name].volume
@@ -131,7 +131,7 @@ function SoundController.start()
 
 		if os.clock() >= nextCreak then
 			nextCreak = os.clock() + random:NextNumber(Sounds.CreakMin, Sounds.CreakMax)
-			if snapshot.depth >= Sounds.CreakDepth then
+			if snapshot.meters >= Sounds.CreakDepth then
 				playCue("Creak", 1)
 			end
 		end

@@ -387,11 +387,7 @@ function SeaLifeController.start()
 	end
 	build(models)
 	refreshSolids()
-	Workspace.ChildAdded:Connect(function(child)
-		if child.Name == DriverConfig.WorldName then
-			refreshSolids()
-		end
-	end)
+	WorldController.onMap(refreshSolids)
 	Net.get(Net.Names.Cue).OnClientEvent:Connect(function(name: string)
 		if name == "Ping" then
 			for _, shoal in shoals do
@@ -412,7 +408,7 @@ function SeaLifeController.start()
 		table.clear(parts)
 		table.clear(targets)
 		updateShoals(dt, now, transform, creature, empty, parts, targets)
-		updateJellies(dt, now, transform, SubState.read(sub).depth, parts, targets)
+		updateJellies(dt, now, transform, SubState.read(sub).meters, parts, targets)
 		if #parts > 0 then
 			Workspace:BulkMoveTo(parts, targets, Enum.BulkMoveMode.FireCFrameChanged)
 		end

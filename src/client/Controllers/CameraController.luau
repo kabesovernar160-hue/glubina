@@ -14,6 +14,7 @@ local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver"
 local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
 local UiStyle = require(Shared:WaitForChild("Config"):WaitForChild("UiStyle") :: ModuleScript)
+local WorldController = require(script.Parent:WaitForChild("WorldController") :: ModuleScript)
 local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit") :: ModuleScript)
 
 local Cam = DriverConfig.Camera
@@ -86,7 +87,6 @@ local function setOutside(value: boolean)
 		return
 	end
 	if outside then
-		-- The world may have loaded after start(), so collect the solid groups again.
 		refreshSolids()
 		camera.CameraType = Enum.CameraType.Scriptable
 		idleFor = 0
@@ -217,7 +217,7 @@ local function update(dt: number)
 	-- Stay under the sea surface (world Y = Cam.SurfaceY, shifted up by the depth in the cabin frame).
 	local sub = model
 	if sub then
-		local surface = Cam.SurfaceY + SubState.read(sub).depth * SubConfig.StudsPerMeter - Cam.WallGap
+		local surface = Cam.SurfaceY + SubState.read(sub).meters - Cam.WallGap
 		position = Vector3.new(position.X, math.min(position.Y, surface), position.Z)
 	end
 	camera.CFrame = CFrame.lookAt(position, Cam.Target)
@@ -278,6 +278,7 @@ function CameraController.start()
 
 	model = SubState.waitForModel()
 	refreshSolids()
+	WorldController.onMap(refreshSolids)
 	collectExterior()
 	showExterior(outside or diving)
 end

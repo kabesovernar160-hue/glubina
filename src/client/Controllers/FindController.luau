@@ -202,6 +202,18 @@ function FindController.start()
 	for _, record in records:GetChildren() do
 		build(record, models, folder)
 	end
+	-- Another zone, other finds.
+	records.ChildRemoved:Connect(function(record)
+		for index, find in finds do
+			if find.record == record then
+				for _, part in find.parts do
+					part:Destroy()
+				end
+				table.remove(finds, index)
+				break
+			end
+		end
+	end)
 	records.ChildAdded:Connect(function(record)
 		build(record, models, folder)
 	end)

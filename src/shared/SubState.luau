@@ -5,6 +5,7 @@
 
 local Workspace = game:GetService("Workspace")
 
+local DescentConfig = require(script.Parent.Config.Descent)
 local SubConfig = require(script.Parent.Config.Sub)
 local UpgradeConfig = require(script.Parent.Config.Upgrades)
 local Zones = require(script.Parent.Config.Zones)
@@ -17,7 +18,9 @@ export type PowerSplit = {
 }
 
 export type Snapshot = {
-	depth: number,
+	depth: number, -- studs below the top of the map: where the boat is in Workspace.World
+	meters: number, -- the same as the crew sees it on the depth gauge (Config/Zones)
+	zone: Zones.Zone,
 	battery: number,
 	hull: number,
 	noise: number,
@@ -30,13 +33,15 @@ export type Snapshot = {
 	air: number,
 }
 
--- Phases of one dive (MissionService).
-export type Phase = "Ready" | "Search" | "Return" | "Won" | "Lost"
+-- Phases of one dive (MissionService). Passage: find the way down. Descent: sink to the next zone.
+export type Phase = "Ready" | "Search" | "Return" | "Passage" | "Descent" | "Won" | "Lost"
 
 local SubState = {}
 
 SubState.Attributes = table.freeze({
-	Depth = "Depth",
+	Depth = "Depth", -- studs, see Snapshot
+	Meters = "Meters",
+	Zone = "Zone", -- string, id from Config/Zones
 	Battery = "Battery",
 	Hull = "Hull",
 	Noise = "Noise",
@@ -54,6 +59,8 @@ SubState.Attributes = table.freeze({
 	-- Mission
 	Phase = "Phase", -- string, see Phase
 	SignalsDone = "SignalsDone", -- how many signals are recorded
+	Signal = "Signal", -- Vector3, the world point the crew looks for now: a signal or the way down
+	DescentStart = "DescentStart", -- server time when the boat entered the shaft, or nil
 	Recording = "Recording", -- 0..1, progress of the current record
 	Course = "Course", -- Vector3, the world point the sonar operator marked, or nil
 	CourseExact = "CourseExact", -- boolean, the mark is on a contact, so its depth is known
@@ -71,6 +78,17 @@ local function readNumber(model: Model, name: string): number
 		return value
 	end
 	return 0
+end
+
+-- The zone the boat is in and its number in Config/Zones.
+function SubState.zone(model: Model): (Zones.Zone, number)
+	local id = model:GetAttribute(Attr.Zone)
+	for index, zone in Zones do
+		if zone.id == id then
+			return zone, index
+		end
+	end
+	return Zones[1], 1
 end
 
 local function readBool(model: Model, name: string): boolean
@@ -97,6 +115,8 @@ end
 function SubState.read(model: Model): Snapshot
 	return {
 		depth = readNumber(model, Attr.Depth),
+		meters = readNumber(model, Attr.Meters),
+		zone = SubState.zone(model),
 		battery = readNumber(model, Attr.Battery),
 		hull = readNumber(model, Attr.Hull),
 		noise = readNumber(model, Attr.Noise),
@@ -136,7 +156,32 @@ end
 -- True while the crew is under way: hazards and the creature act only then.
 function SubState.isDiving(model: Model): boolean
 	local phase = SubState.phase(model)
-	return phase == "Search" or phase == "Return"
+	return phase == "Search" or phase == "Return" or phase == "Passage" or phase == "Descent"
+end
+
+function SubState.signal(model: Model): Vector3?
+	local value = model:GetAttribute(Attr.Signal)
+	return if typeof(value) == "Vector3" then value else nil
+end
+
+-- How far above the map the boat still is, in studs, with this many seconds of the shaft left.
+function SubState.descentHeight(left: number): number
+	local slow = DescentConfig.SlowTime
+	if left <= 0 then
+		return 0
+	elseif left < slow then
+		return DescentConfig.Speed * left * left / (2 * slow)
+	end
+	return DescentConfig.Speed * (left - slow / 2)
+end
+
+-- The same right now; 0 when the boat is not in the shaft. Server and clients count alike.
+function SubState.heightAboveMap(model: Model): number
+	local start = model:GetAttribute(Attr.DescentStart)
+	if type(start) ~= "number" then
+		return 0
+	end
+	return SubState.descentHeight(DescentConfig.Time - (Workspace:GetServerTimeNow() - start))
 end
 
 function SubState.course(model: Model): Vector3?

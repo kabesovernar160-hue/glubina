@@ -69,9 +69,7 @@ end
 
 -- Where the crew has to go now, in the world.
 local function goal(): Vector3
-	local done = SubStateService.getModel():GetAttribute(SubState.Attributes.SignalsDone)
-	local signal = MissionConfig.Signals[(if type(done) == "number" then done else 0) + 1]
-	return if signal then signal.position else MissionConfig.HomePosition
+	return SubState.signal(SubStateService.getModel()) or MissionConfig.HomePosition
 end
 
 local function buildPrompt(
@@ -150,7 +148,9 @@ function RadioService.start()
 
 	while true do
 		local dt = task.wait(STEP)
-		local diving = SubState.isDiving(SubStateService.getModel())
+		local model = SubStateService.getModel()
+		-- In the shaft there is nobody to call and nowhere to go.
+		local diving = SubState.isDiving(model) and SubState.phase(model) ~= "Descent"
 		local powered = SubStateService.getSnapshot().battery > 0
 		if ringing > 0 then
 			ringing -= dt

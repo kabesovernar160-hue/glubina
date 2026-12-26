@@ -216,12 +216,12 @@ end
 
 local function updatePressure(dt: number)
 	local snapshot = SubStateService.getSnapshot()
-	if snapshot.depth < MechanicConfig.LeakMinDepth then
+	if snapshot.meters < MechanicConfig.LeakMinDepth then
 		return
 	end
 	nextLeak -= dt
 	if nextLeak <= 0 then
-		local t = math.clamp(snapshot.depth / MechanicConfig.LeakDeepDepth, 0, 1)
+		local t = math.clamp(snapshot.meters / MechanicConfig.LeakDeepDepth, 0, 1)
 		local interval = MechanicConfig.LeakIntervalShallow
 			+ (MechanicConfig.LeakIntervalDeep - MechanicConfig.LeakIntervalShallow) * t
 		local pause = UpgradeConfig.LeakPause[SubState.upgrade(SubStateService.getModel(), "Hull") + 1]

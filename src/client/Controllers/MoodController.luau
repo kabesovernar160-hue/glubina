@@ -69,7 +69,8 @@ local function buildDrips()
 	folder.Parent = Workspace
 end
 
--- Heading (degrees) and depth as this client draws them: smoother than the server values.
+-- Heading (degrees) and how low the boat is in the world, as this client draws them:
+-- smoother than the server values.
 local function readPlace(): (number, number)
 	local boat = WorldController.transform():Inverse()
 	local look = boat.LookVector
@@ -92,7 +93,11 @@ local function readMotion(sub: Model, dt: number)
 	end
 	lastHeading, lastDepth = heading, depth
 
-	local deep = math.clamp((depth - MoodConfig.DripStart) / (MoodConfig.DripFull - MoodConfig.DripStart), 0, 1)
+	local deep = math.clamp(
+		(WorldController.meters() - MoodConfig.DripStart) / (MoodConfig.DripFull - MoodConfig.DripStart),
+		0,
+		1
+	)
 	local worn = 1 + (1 - snapshot.hull / SubConfig.HullMax) * MoodConfig.DripHullBonus
 	for _, emitter in drips do
 		emitter.Rate = deep * worn * MoodConfig.DripRate
@@ -118,7 +123,7 @@ end
 
 local function updateLean(dt: number)
 	local max = MoodConfig.MaxLean
-	local calm = math.clamp(1 - lastDepth / MoodConfig.SwellDepth, 0, 1) * MoodConfig.Swell
+	local calm = math.clamp(1 - WorldController.meters() / MoodConfig.SwellDepth, 0, 1) * MoodConfig.Swell
 	local now = os.clock()
 	local wantedRoll = math.clamp(turning * MoodConfig.RollPerTurn, -max, max) + math.sin(now * 0.8) * calm
 	local wantedPitch = math.clamp(-sinking * MoodConfig.PitchPerDive, -max, max) + math.sin(now * 0.55) * calm

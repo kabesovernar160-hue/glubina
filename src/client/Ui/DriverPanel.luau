@@ -408,7 +408,7 @@ function DriverPanel.build(parent: Instance?): Panel
 			mark.Position = UDim2.new(0, (copies[index] + 180) * Sizes.CompassPixelsPerDegree, 0.5, 0)
 		end
 		local distance = math.floor(Vector3.new(offset.X, 0, offset.Z).Magnitude + 0.5)
-		local rise = math.floor(offset.Y + 0.5)
+		local rise = math.floor(offset.Y * snapshot.zone.depthScale + 0.5)
 		if not exact or math.abs(rise) <= Sizes.CourseSameDepth then
 			courseText.Text = string.format(Texts.Course, distance)
 		elseif rise < 0 then
@@ -429,12 +429,12 @@ function DriverPanel.build(parent: Instance?): Panel
 		local center = (Sizes.CompassWidth - 18) / 2
 		strip.Position = UDim2.fromOffset(center - (heading + 180) * Sizes.CompassPixelsPerDegree, 0)
 
-		local meters = shownDepth or snapshot.depth
-		meters += (snapshot.depth - meters) * follow
+		local meters = shownDepth or snapshot.meters
+		meters += (snapshot.meters - meters) * follow
 		shownDepth = meters
 		engine.needle.Rotation = meters / Sizes.DepthPerTurn * 360 % 360
-		engine.depth.Text = tostring(math.floor(snapshot.depth + 0.5))
-		local zone = SubState.zoneForDepth(snapshot.depth)
+		engine.depth.Text = tostring(math.floor(snapshot.meters + 0.5))
+		local zone = SubState.zoneForDepth(snapshot.meters)
 		if zone then
 			engine.zone.Text = zone.name
 		end

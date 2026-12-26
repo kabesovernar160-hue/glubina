@@ -12,7 +12,6 @@ local Config = Shared:WaitForChild("Config")
 local CreatureConfig = require(Config:WaitForChild("Creature") :: ModuleScript)
 local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
-local MissionConfig = require(Config:WaitForChild("Mission") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SonarConfig = require(Config:WaitForChild("Sonar") :: ModuleScript)
 local SubConfig = require(Config:WaitForChild("Sub") :: ModuleScript)
@@ -53,9 +52,7 @@ local creatureError = 0
 local random = Random.new()
 
 local function currentSignal(sub: Model): Vector3?
-	local done = sub:GetAttribute(Attr.SignalsDone)
-	local signal = MissionConfig.Signals[(if type(done) == "number" then done else 0) + 1]
-	return if signal then signal.position else nil
+	return SubState.signal(sub)
 end
 
 -- Cabin coordinates to the tube: bow up, starboard right.
@@ -64,7 +61,9 @@ local function onScope(cabin: Vector3, range: number): (number, number)
 end
 
 local function depthText(rise: number): string
-	local meters = math.floor(math.abs(rise) / SubConfig.StudsPerMeter + 0.5)
+	local sub = model
+	local scale = if sub then SubState.zone(sub).depthScale else 1
+	local meters = math.floor(math.abs(rise) * scale + 0.5)
 	if meters <= DriverConfig.Panel.CourseSameDepth then
 		return Texts.SameDepth
 	end

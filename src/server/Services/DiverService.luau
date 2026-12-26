@@ -217,6 +217,8 @@ local function refusal(suit: Suit): string?
 	local model = SubStateService.getModel()
 	if not SubState.isDiving(model) then
 		return "ExitEarly"
+	elseif SubState.phase(model) == "Descent" then
+		return "ExitDescent"
 	elseif math.abs(SubStateService.getSnapshot().speed) > DiverConfig.MaxExitSpeed then
 		return "ExitSpeed"
 	elseif SubState.isFlooded(model, DiverConfig.AirlockRoom) then
@@ -321,6 +323,11 @@ local function blackout(player: Player, suit: Suit)
 	SubStateService.addAir(-DiverConfig.BlackoutBoatAir)
 	tellAll("DiverBlackout", player.DisplayName)
 	bringIn(player, suit, false)
+end
+
+-- True while someone swims outside.
+function DiverService.isAnyoneOutside(): boolean
+	return countOutside() > 0
 end
 
 -- For FindService ------------------------------------------------------------------

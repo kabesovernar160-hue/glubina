@@ -9,7 +9,6 @@ local Config = Shared:WaitForChild("Config")
 local CreatureConfig = require(Config:WaitForChild("Creature") :: ModuleScript)
 local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
-local MissionConfig = require(Config:WaitForChild("Mission") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SonarConfig = require(Config:WaitForChild("Sonar") :: ModuleScript)
 local SubConfig = require(Config:WaitForChild("Sub") :: ModuleScript)
@@ -73,7 +72,9 @@ local function onPing(player: Player)
 	end
 
 	local range = math.clamp(SonarConfig.PingRange * factor, SonarConfig.PingMinRange, SonarConfig.PingMaxRange)
-	local origin = SubState.worldPosition(snapshot) + Vector3.yAxis * DriverConfig.HullCenterHeight
+	-- In the shaft the boat is still high above the map.
+	local height = DriverConfig.HullCenterHeight + SubState.heightAboveMap(model)
+	local origin = SubState.worldPosition(snapshot) + Vector3.yAxis * height
 	local walls = table.create(SonarConfig.Rays, range)
 	for index = 1, SonarConfig.Rays do
 		local direction = SubState.forward((index - 1) * 360 / SonarConfig.Rays)
@@ -94,16 +95,15 @@ local function onPing(player: Player)
 		end
 	end
 
-	local done = model:GetAttribute(SubState.Attributes.SignalsDone)
-	local signal = MissionConfig.Signals[(if type(done) == "number" then done else 0) + 1]
-	local seen = signal ~= nil and (signal.position - origin).Magnitude <= range
+	local signal = SubState.signal(model)
+	local seen = signal ~= nil and (signal - origin).Magnitude <= range
 
 	Net.get(Net.Names.SonarEcho):FireAllClients({
 		origin = origin,
 		range = range,
 		walls = walls,
 		contacts = contacts,
-		signal = if seen then signal.position else nil,
+		signal = if seen then signal else nil,
 		floor = if below then math.max(below.Distance - DriverConfig.HullSize.Y / 2, 0) else nil,
 	})
 	Net.get(Net.Names.Cue):FireAllClients("Ping")

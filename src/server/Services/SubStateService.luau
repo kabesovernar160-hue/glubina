@@ -12,6 +12,8 @@ local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: M
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
 local UpgradeConfig = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades") :: ModuleScript)
 
+local Zones = require(Shared:WaitForChild("Config"):WaitForChild("Zones") :: ModuleScript)
+
 type PowerSplit = SubState.PowerSplit
 type Snapshot = SubState.Snapshot
 
@@ -53,12 +55,15 @@ function SubStateService.init()
 		found = placeholder
 	end
 	model = found
+	SubStateService.setZone(Zones[1])
 	SubStateService.reset()
 end
 
--- Puts everything back to the start of a dive.
+-- Puts everything back to the start of a dive. The zone stays: ZoneService changes it.
 function SubStateService.reset()
-	write(Attr.Depth, SubConfig.StartDepth, SubConfig.MaxDepth)
+	SubStateService.setDescent(nil)
+	SubStateService.setSignal(nil)
+	SubStateService.setDepth(SubConfig.StartDepth)
 	write(Attr.Battery, SubConfig.BatteryMax, SubConfig.BatteryMax)
 	write(Attr.Hull, SubConfig.HullMax, SubConfig.HullMax)
 	write(Attr.Noise, 0, SubConfig.NoiseMax)
@@ -95,7 +100,25 @@ end
 
 function SubStateService.setDepth(depth: number): number
 	assertFinite(depth, "depth")
-	return write(Attr.Depth, depth, SubConfig.MaxDepth)
+	local written = write(Attr.Depth, depth, SubConfig.MaxDepth)
+	local zone = SubState.zone(getModel())
+	SubStateService.setMeters(zone.mapDepth + written * zone.depthScale)
+	return written
+end
+
+-- What the depth gauge shows. Outside the shaft setDepth does it.
+function SubStateService.setMeters(meters: number)
+	assertFinite(meters, "meters")
+	write(Attr.Meters, meters, SubConfig.MaxDepth)
+end
+
+function SubStateService.setZone(zone: Zones.Zone)
+	getModel():SetAttribute(Attr.Zone, zone.id)
+end
+
+-- Server time when the boat entered the shaft, or nil when it is out of it.
+function SubStateService.setDescent(startedAt: number?)
+	getModel():SetAttribute(Attr.DescentStart, startedAt)
 end
 
 -- Positive delta charges, negative drains. Returns the new value.
@@ -148,6 +171,11 @@ end
 function SubStateService.setSignalsDone(count: number)
 	assertFinite(count, "signals done")
 	getModel():SetAttribute(Attr.SignalsDone, count)
+end
+
+-- The point the crew looks for now (world), or nil.
+function SubStateService.setSignal(point: Vector3?)
+	getModel():SetAttribute(Attr.Signal, point)
 end
 
 function SubStateService.setRecording(progress: number)

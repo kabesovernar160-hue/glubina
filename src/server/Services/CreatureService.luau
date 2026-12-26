@@ -435,6 +435,13 @@ function CreatureService.init()
 	CreatureService.reset()
 end
 
+-- It lives only in some zones, and never in the shaft between them.
+local function isHere(): boolean
+	local model = SubStateService.getModel()
+	local zone = SubState.zone(model)
+	return zone.listener and SubState.isDiving(model) and SubState.phase(model) ~= "Descent"
+end
+
 function CreatureService.start()
 	refreshSolids()
 	Workspace.ChildAdded:Connect(function(child)
@@ -444,7 +451,7 @@ function CreatureService.start()
 	end)
 	while true do
 		local dt = math.min(task.wait(CreatureConfig.UpdateInterval), 0.5)
-		if SubState.isDiving(SubStateService.getModel()) then
+		if isHere() then
 			if state == "Hidden" then
 				setState("Roam")
 			end

@@ -23,6 +23,7 @@ local throttle = 0
 local turn = 0
 local vertical = 0
 local driver: Player? = nil
+local held = false -- the boat sinks by itself, the helm does nothing
 
 local heading = 0
 local posX = 0
@@ -212,6 +213,9 @@ local function climbFor(move: Vector3): number?
 end
 
 local function step(dt: number)
+	if held then
+		return
+	end
 	local current = driver
 	if current and (current.Parent == nil or not canDrive(current)) then
 		resetControls()
@@ -283,7 +287,7 @@ local function step(dt: number)
 end
 
 local function onDriveInput(player: Player, newThrottle: unknown, newTurn: unknown, newVertical: unknown)
-	if not canDrive(player) then
+	if held or not canDrive(player) then
 		return
 	end
 	driver = player
@@ -295,8 +299,19 @@ function DriverService.onImpact(callback: (speed: number) -> ())
 	table.insert(impactCallbacks, callback)
 end
 
--- Puts the boat back to the start (after SubStateService.reset).
+-- Takes the helm away while the boat sinks between two zones: only the driver's place in the
+-- world is frozen, MissionService shows the depth.
+function DriverService.hold()
+	held = true
+	resetControls()
+	speed = 0
+	SubStateService.setDepth(depth)
+	SubStateService.setMotion(heading, posX, posZ, 0)
+end
+
+-- Puts the boat where the attributes say (after SubStateService.reset or a change of the zone).
 function DriverService.reset()
+	held = false
 	resetControls()
 	local snapshot = SubStateService.getSnapshot()
 	heading, posX, posZ, speed, depth = snapshot.heading, snapshot.posX, snapshot.posZ, snapshot.speed, snapshot.depth

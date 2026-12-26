@@ -12,12 +12,14 @@ local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
 local FindsConfig = require(Config:WaitForChild("Finds") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local DiverService = require(script.Parent:WaitForChild("DiverService") :: ModuleScript)
+local ZoneService = require(script.Parent:WaitForChild("ZoneService") :: ModuleScript)
 
 local FindService = {}
 
 local random = Random.new()
 local folder: Folder? = nil
 local records: { Configuration } = {}
+local builtFor: Instance? = nil -- the map these places belong to
 local dive = 0 -- grows with every reset, so a plant of the last dive does not regrow in this one
 
 -- The ground under a place, or nil if there is none.
@@ -41,12 +43,28 @@ local function ground(position: Vector3): Vector3?
 	return if hit then hit.Position else nil
 end
 
+-- The first zone has its places in Config/Finds, the maps of the others carry markers.
+local function placesOfZone(): { FindsConfig.Place }
+	local places: { FindsConfig.Place } = {}
+	for _, kind in { "Crate", "AirPlant" } :: { FindsConfig.Kind } do
+		for _, position in ZoneService.markers(kind) do
+			table.insert(places, { kind = kind, position = position })
+		end
+	end
+	return if #places == 0 and ZoneService.index() == 1 then FindsConfig.Places else places
+end
+
 local function build()
 	local parent = folder
 	if parent == nil then
 		return
 	end
-	for index, place in FindsConfig.Places do
+	builtFor = ZoneService.map()
+	for _, record in records do
+		record:Destroy()
+	end
+	table.clear(records)
+	for index, place in placesOfZone() do
 		local position = ground(place.position)
 		if position then
 			local record = Instance.new("Configuration")
@@ -101,6 +119,9 @@ end
 -- A new dive: all plants are full, some of the crates lie on the seabed.
 function FindService.reset()
 	dive += 1
+	if builtFor ~= ZoneService.map() then
+		build()
+	end
 	local crates: { Configuration } = {}
 	for _, record in records do
 		if record:GetAttribute(FindsConfig.KindAttribute) == "Crate" then

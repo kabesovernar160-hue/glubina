@@ -109,9 +109,9 @@ local function readSources(sub: Model, dt: number): { [string]: number }
 	end
 	return {
 		Zero = 0,
-		Depth = snapshot.depth,
+		Depth = snapshot.meters,
 		Temperature = math.max(
-			DialsConfig.SurfaceTemperature - snapshot.depth * DialsConfig.TemperatureDrop,
+			DialsConfig.SurfaceTemperature - snapshot.meters * DialsConfig.TemperatureDrop,
 			DialsConfig.MinTemperature
 		),
 		Battery = snapshot.battery,
