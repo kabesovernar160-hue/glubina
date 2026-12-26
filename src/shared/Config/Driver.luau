@@ -36,6 +36,7 @@ return table.freeze({
 	-- Client
 	WorldName = "World", -- Workspace Model with everything outside the cabin (must be a Model)
 	Smoothing = 10, -- how fast the client catches up with server values (per second)
+	MinShift = 0.0005, -- studs, meters or degrees: the world is not redrawn for less
 	HideInsideMaxSize = 120, -- passable world parts (not SolidGroups) up to this size hide when they enter the cabin
 	HeadlightTag = "Headlight", -- CollectionService tag on Light instances in the cabin
 	PropellerName = "Propeller", -- Model in Submarine.Exterior that spins with the speed

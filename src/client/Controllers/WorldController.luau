@@ -2,6 +2,8 @@
 -- Driver zone, client side: the cabin stands still, the world moves.
 -- Every frame shifts Workspace.World by SubState.worldToCabin, smoothing the
 -- server values (heading, position, depth) so the motion looks continuous.
+-- The parts are welded to one local anchored part, so a shift is one CFrame write:
+-- moving 1500 parts one by one costs several times more, phones cannot afford it.
 -- Only this client sees the shift; the server keeps World in world coordinates.
 -- Also darkens the underwater light with depth (Config/Driver.DepthLight).
 
@@ -24,12 +26,17 @@ local posZ = 0
 local depth = 0
 
 local world: Instance? = nil
-local parts: { BasePart } = {}
-local origins: { CFrame } = {}
-local targets: { CFrame } = {}
-local passable: { boolean } = {}
+local root: Part? = nil
+local welded: { [BasePart]: boolean } = {}
+-- Only the parts that may have to hide inside the cabin, so the check skips the rocks.
+type Hideable = { part: BasePart, origin: Vector3, reach: number, hidden: boolean }
+local hideable: { Hideable } = {}
 local dirty = true
-local lastKey = ""
+-- The place the world was last drawn at
+local drawnHeading = 0
+local drawnX = 0
+local drawnZ = 0
+local drawnDepth = 0
 local lastLightDepth = -1
 
 -- Shortest signed difference between two angles in degrees.
@@ -51,76 +58,95 @@ local function isPassable(part: BasePart): boolean
 	return true
 end
 
-local function addPart(part: BasePart)
-	table.insert(parts, part)
-	table.insert(origins, part.CFrame)
-	table.insert(targets, part.CFrame)
-	table.insert(passable, isPassable(part))
+local function newRoot(): Part
+	local part = Instance.new("Part")
+	part.Name = "WorldRoot"
+	part.Size = Vector3.one
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	return part
 end
 
--- Remembers every part's unshifted (world) CFrame so moving is one BulkMoveTo.
-local function collect()
-	table.clear(parts)
-	table.clear(origins)
-	table.clear(targets)
-	table.clear(passable)
-	local current = world
-	if current == nil then
+-- The part comes from the server at its world CFrame; the weld keeps that as the offset.
+local function addPart(part: BasePart, to: Part)
+	if welded[part] then
 		return
 	end
-	for _, descendant in current:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			addPart(descendant)
-		end
+	welded[part] = true
+	local origin = part.CFrame
+	local size = part.Size.Magnitude
+	if size < DriverConfig.HideInsideMaxSize and isPassable(part) then
+		table.insert(hideable, { part = part, origin = origin.Position, reach = size / 2, hidden = false })
 	end
-	dirty = true
+	local weld = Instance.new("Weld")
+	weld.Name = "WorldWeld"
+	weld.Part0 = to
+	weld.Part1 = part
+	weld.C0 = origin
+	weld.Parent = part
+	part.Massless = true
+	part.Anchored = false
 end
 
-local function attachWorld(found: Instance?)
+local function attachWorld(found: Instance)
 	world = found
-	collect()
-	if found then
-		found.DescendantAdded:Connect(function(descendant)
-			if descendant:IsA("BasePart") then
-				addPart(descendant)
-				dirty = true
-			end
-		end)
+	table.clear(welded)
+	table.clear(hideable)
+	local to = newRoot()
+	root = to
+	for _, descendant in found:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			addPart(descendant, to)
+		end
 	end
+	-- Last: with the root already in Workspace every weld would rebuild the whole assembly.
+	to.Parent = Workspace
+	dirty = true
+	found.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("BasePart") and world == found then
+			addPart(descendant, to)
+			dirty = true
+		end
+	end)
 end
 
 -- Passable things (kelp, light shafts) can drift into the cabin; hide them there.
 -- Solid things never get in: DriverService stops the hull before them.
-local function hideInsideCabin()
+local function hideInsideCabin(transform: CFrame)
 	local half = DriverConfig.HullSize / 2
 	local centerY = DriverConfig.HullCenterHeight
 	local centerZ = DriverConfig.HullCenterBack
-	for index, part in parts do
-		local size = part.Size
-		if passable[index] and size.Magnitude < DriverConfig.HideInsideMaxSize then
-			local position = targets[index].Position
-			local reach = size.Magnitude / 2
-			local inside = math.abs(position.X) < half.X + reach
-				and math.abs(position.Y - centerY) < half.Y + reach
-				and math.abs(position.Z - centerZ) < half.Z + reach
-			part.LocalTransparencyModifier = if inside then 1 else 0
+	for _, item in hideable do
+		local position = transform * item.origin
+		local reach = item.reach
+		local inside = math.abs(position.X) < half.X + reach
+			and math.abs(position.Y - centerY) < half.Y + reach
+			and math.abs(position.Z - centerZ) < half.Z + reach
+		if inside ~= item.hidden then
+			item.hidden = inside
+			item.part.LocalTransparencyModifier = if inside then 1 else 0
 		end
 	end
 end
 
 local function moveWorld()
-	local key = string.format("%.3f|%.3f|%.3f|%.3f", heading, posX, posZ, depth)
-	if not dirty and key == lastKey then
+	local still = math.abs(heading - drawnHeading) < DriverConfig.MinShift
+		and math.abs(posX - drawnX) < DriverConfig.MinShift
+		and math.abs(posZ - drawnZ) < DriverConfig.MinShift
+		and math.abs(depth - drawnDepth) < DriverConfig.MinShift
+	if still and not dirty then
 		return
 	end
-	lastKey = key
+	drawnHeading, drawnX, drawnZ, drawnDepth = heading, posX, posZ, depth
 	dirty = false
 	local transform = SubState.worldToCabin(heading, posX, posZ, depth)
-	for index, origin in origins do
-		targets[index] = transform * origin
+	if root then
+		root.CFrame = transform
 	end
-	Workspace:BulkMoveTo(parts, targets, Enum.BulkMoveMode.FireCFrameChanged)
-	hideInsideCabin()
+	hideInsideCabin(transform)
 end
 
 local function blendLight(current: number): DepthLight
@@ -182,7 +208,10 @@ function WorldController.start()
 	local snapshot = SubState.read(model)
 	heading, posX, posZ, depth = snapshot.heading, snapshot.posX, snapshot.posZ, snapshot.depth
 
-	attachWorld(Workspace:FindFirstChild(DriverConfig.WorldName))
+	local found = Workspace:FindFirstChild(DriverConfig.WorldName)
+	if found then
+		attachWorld(found)
+	end
 	Workspace.ChildAdded:Connect(function(child)
 		if world == nil and child.Name == DriverConfig.WorldName then
 			attachWorld(child)
