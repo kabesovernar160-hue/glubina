@@ -17,6 +17,7 @@ type View = {
 	gangway: Model,
 	gangwayHome: CFrame,
 	labels: { TextLabel },
+	edges: { BasePart },
 	bubbles: ParticleEmitter,
 	at: number, -- 0: at the berth, 1: under the water
 	slide: number, -- 0: the gangway is on the deck, 1: pulled back to the pier
@@ -79,6 +80,22 @@ local function boardText(model: Model): string
 	return text
 end
 
+-- Sea light: come in. Red: the crew is full or the boat is gone.
+local function paintSquare(view: View)
+	local crew = tonumber(view.model:GetAttribute(Attributes.Crew)) or 0
+	local open = view.model:GetAttribute(Attributes.State) == "Open" and crew < Config.CrewSize
+	local color = if open then Config.SquareOpen else Config.SquareClosed
+	for _, edge in view.edges do
+		if edge.Color ~= color then
+			edge.Color = color
+			local beam = edge:FindFirstChildOfClass("Beam")
+			if beam then
+				beam.Color = ColorSequence.new(color)
+			end
+		end
+	end
+end
+
 local function step(view: View, dt: number)
 	local state = view.model:GetAttribute(Attributes.State)
 	local goal = if state == "Leaving" or state == "Away" then 1 else 0
@@ -119,6 +136,14 @@ function DockController.start()
 				table.insert(labels, item)
 			end
 		end
+		local edges = {}
+		for _, item in model:WaitForChild("Square"):GetDescendants() do
+			if item:IsA("TextLabel") and item.Name == "Crew" then
+				table.insert(labels, item)
+			elseif item:IsA("BasePart") and item.Name == "Edge" then
+				table.insert(edges, item)
+			end
+		end
 		local home = boat:GetPivot()
 		table.insert(views, {
 			model = model,
@@ -127,6 +152,7 @@ function DockController.start()
 			gangway = gangway,
 			gangwayHome = gangway:GetPivot(),
 			labels = labels,
+			edges = edges,
 			bubbles = newBubbles(home),
 			at = 0,
 			slide = 0,
@@ -143,6 +169,7 @@ function DockController.start()
 			for _, label in view.labels do
 				label.Text = text
 			end
+			paintSquare(view)
 		end
 		task.wait(0.2)
 	end

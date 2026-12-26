@@ -53,6 +53,15 @@ local function setBerth(panel: CrewPanel.Panel, model: Model?)
 		camera.CameraType = Enum.CameraType.Custom
 		camera.CameraSubject = humanoid()
 		camera.FieldOfView = 70
+		-- the server is putting the player back on the quay: look at the boats from behind the back
+		task.delay(0.35, function()
+			local character = localPlayer.Character
+			local root = if character then character.PrimaryPart else nil
+			if root and berth == nil then
+				camera.CFrame =
+					CFrame.lookAt(root.Position + Vector3.new(0, 5, 13), root.Position + Vector3.new(0, 1, 0))
+			end
+		end)
 	end
 end
 

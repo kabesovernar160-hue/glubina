@@ -5,7 +5,6 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local Workspace = game:GetService("Workspace")
 
@@ -17,7 +16,7 @@ type State = "Open" | "Leaving" | "Away"
 type Berth = {
 	index: number,
 	model: Model,
-	hatch: BasePart,
+	pad: BasePart,
 	prompt: ProximityPrompt,
 	seats: { Seat },
 	aboard: { [Seat]: Player },
@@ -86,13 +85,14 @@ local function humanoidOf(player: Player): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
--- Puts the player on the deck by the hatch.
-local function toDeck(berth: Berth, player: Player)
+-- Puts the player on the quay behind the square, outside of it.
+local function toQuay(berth: Berth, seat: Seat, player: Player)
 	local character = player.Character
 	local humanoid = humanoidOf(player)
 	if character and humanoid and humanoid.Health > 0 then
-		local side = (berth.index * 7 + #player.Name) % 3 - 1
-		character:PivotTo(berth.hatch.CFrame * CFrame.new(side, 3, 4))
+		local place = (table.find(berth.seats, seat) or 1) - 1
+		local offset = Config.ExitOffset + Vector3.new(place * Config.ExitSpacing, 0, 0)
+		character:PivotTo(CFrame.new(berth.pad.Position + offset))
 	end
 end
 
@@ -129,7 +129,7 @@ local function board(berth: Berth, player: Player)
 	end
 end
 
--- The seats are under the rock floor, out of sight: a player who stands up goes back to the deck.
+-- The seats are under the rock floor, out of sight: a player who stands up goes back to the quay.
 local function onOccupantChanged(berth: Berth, seat: Seat)
 	local player = berth.aboard[seat]
 	if player == nil or berth.state ~= "Open" then
@@ -140,7 +140,24 @@ local function onOccupantChanged(berth: Berth, seat: Seat)
 		return
 	end
 	release(berth, seat)
-	task.defer(toDeck, berth, player)
+	task.defer(toQuay, berth, seat, player)
+end
+
+-- Stepping into the square of a boat is enough to board it.
+local function boardFromSquares()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character.PrimaryPart else nil
+		if root and player:GetAttribute(Attributes.Berth) == nil then
+			for _, berth in berths do
+				local offset = berth.pad.CFrame:PointToObjectSpace(root.Position)
+				local half = berth.pad.Size / 2
+				if math.abs(offset.X) < half.X and math.abs(offset.Y) < half.Y and math.abs(offset.Z) < half.Z then
+					board(berth, player)
+				end
+			end
+		end
+	end
 end
 
 local function teleport(crew: { Player })
@@ -182,8 +199,9 @@ local function depart(berth: Berth)
 	task.wait(Config.DiveTime)
 
 	local notice = "TeleportFailed"
-	if RunService:IsStudio() then
-		notice = "Studio"
+	-- A local file is not a place of the game: Roblox has nowhere to teleport from.
+	if game.GameId == 0 then
+		notice = "Local"
 	else
 		teleport(crew)
 		local limit = os.clock() + Config.TeleportTimeout
@@ -256,7 +274,7 @@ local function build(index: number, model: Model): Berth
 	local berth: Berth = {
 		index = index,
 		model = model,
-		hatch = hatch,
+		pad = model:WaitForChild("Pad") :: BasePart,
 		prompt = prompt,
 		seats = {},
 		aboard = {},
@@ -305,6 +323,7 @@ function BerthService.start()
 
 	while true do
 		task.wait(0.2)
+		boardFromSquares()
 		for _, berth in berths do
 			if berth.state == "Open" and berth.endsAt > 0 and now() >= berth.endsAt then
 				task.spawn(depart, berth)

@@ -15,6 +15,12 @@ return table.freeze({
 	TeleportTries = 3,
 	RetryDelay = 2,
 
+	-- Who leaves the boat stands behind its square: from the middle of the square, studs.
+	ExitOffset = Vector3.new(-3, 1, 9),
+	ExitSpacing = 2.5,
+	SquareOpen = Color3.fromHex("28c8b4"),
+	SquareClosed = Color3.fromHex("d8402c"),
+
 	PromptDistance = 11,
 	PromptHold = 0.25,
 
@@ -67,11 +73,11 @@ return table.freeze({
 		Dive = "Люк закрыт. Идём вниз.",
 		Down = "ГЛУБИНА",
 		DownHint = "Погружение…",
-		Hint = "Поднимись по трапу и сядь в лодку",
+		Hint = "Встань в квадрат у любой лодки",
 		HintMore = "Экипаж от 1 до 4. Лодка уйдёт сама.",
 		Notices = table.freeze({
 			TeleportFailed = "Лодка вернулась: связи с глубиной нет. Попробуй ещё раз.",
-			Studio = "Проверка в Studio: отсюда лодка уйдёт в игру.",
+			Local = "Локальная копия места: в игру отсюда не попасть.",
 		}),
 	}),
 	NoticeTime = 7,
