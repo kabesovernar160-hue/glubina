@@ -1,0 +1,14 @@
+Пацаны, каждому своя ссылка с готовым промптом.
+
+@rasulhjk — карта Сумерек:
+https://claude.ai/artifact/WrGu9eEyRjGjaFfmsQKmCS
+
+@Ivimob — скалы и разбитая лодка № 3:
+https://claude.ai/artifact/4eCVkt3rChnLHyY7Eh3rub
+
+@Kaiss_am — светящийся лес, растения, кораллы, рыбы:
+https://claude.ai/artifact/F86dgDmKhkudtANgHu2Zcu
+
+Что делать: открыть свою ссылку, нажать «Скопировать промпт» и вставить в новый чат Claude Code на своём компьютере. Дальше Клод сам всё объяснит.
+
+Если ссылка не открывается, напишите Ернару: он даст доступ.
