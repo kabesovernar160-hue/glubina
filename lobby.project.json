@@ -1,0 +1,35 @@
+{
+	"name": "Glubina Lobby",
+	"servePort": 34873,
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Lobby": {
+				"$path": "src/lobby/shared"
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/lobby/server"
+			}
+		},
+		"ServerStorage": {
+			"Models": {
+				"$path": "assets/lobby/Models.rbxm"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "src/lobby/client",
+					"Kit": {
+						"$path": "src/client/Ui/Kit.luau"
+					}
+				}
+			}
+		}
+	}
+}
