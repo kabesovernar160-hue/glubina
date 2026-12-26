@@ -22,6 +22,7 @@ local localPlayer = Players.LocalPlayer
 local CameraController = {}
 
 local outside = false
+local diving = false -- this player swims outside: the hull is drawn, the orbit is off
 local yaw = Cam.StartYaw
 local pitch = Cam.StartPitch
 local idleFor = 0
@@ -79,7 +80,7 @@ end
 
 local function setOutside(value: boolean)
 	outside = value
-	showExterior(outside)
+	showExterior(outside or diving)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return
@@ -232,6 +233,19 @@ local function watchTouchDrag()
 	end)
 end
 
+-- DiverController: the player went out to swim or came back.
+function CameraController.setDiving(value: boolean)
+	diving = value
+	if outside then
+		setOutside(false)
+	else
+		showExterior(diving)
+	end
+	if button then
+		button.Visible = not diving
+	end
+end
+
 function CameraController.init()
 	local gui = buildButton()
 	gui.Parent = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -248,7 +262,9 @@ function CameraController.start()
 
 	if toggleAction then
 		toggleAction.Pressed:Connect(function()
-			setOutside(not outside)
+			if not diving then
+				setOutside(not outside)
+			end
 		end)
 	end
 	watchTouchDrag()
@@ -263,7 +279,7 @@ function CameraController.start()
 	model = SubState.waitForModel()
 	refreshSolids()
 	collectExterior()
-	showExterior(outside)
+	showExterior(outside or diving)
 end
 
 return CameraController

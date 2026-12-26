@@ -68,6 +68,7 @@ return table.freeze({
 		SameDepth = "ваша глубина",
 		Unknown = "НЕИЗВЕСТНО",
 		Creature = "СЛУХАЧ",
+		Diver = "ВОДОЛАЗ",
 		Hint = "Коснитесь экрана, чтобы дать курс водителю",
 		Flooded = "ПОСТ ЗАТОПЛЕН",
 		NoPower = "НЕТ ЭНЕРГИИ",

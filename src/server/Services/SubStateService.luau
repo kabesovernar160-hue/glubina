@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SubConfig = require(Shared:WaitForChild("Config"):WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local UpgradeConfig = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades") :: ModuleScript)
 
 type PowerSplit = SubState.PowerSplit
 type Snapshot = SubState.Snapshot
@@ -78,6 +79,10 @@ function SubStateService.reset()
 	getModel():SetAttribute(Attr.Pings, 0)
 	SubStateService.setCourse(nil)
 	SubStateService.setCreatureKnown(false)
+	getModel():SetAttribute(UpgradeConfig.PartsAttribute, 0)
+	for _, id in UpgradeConfig.Order do
+		getModel():SetAttribute(UpgradeConfig.Prefix .. id, 0)
+	end
 end
 
 function SubStateService.getModel(): Model
@@ -99,9 +104,12 @@ function SubStateService.addBattery(delta: number): number
 	return write(Attr.Battery, read(Attr.Battery) + delta, SubConfig.BatteryMax)
 end
 
--- Positive delta repairs, negative damages. Returns the new value.
+-- Positive delta repairs, negative damages (a stronger hull takes less). Returns the new value.
 function SubStateService.addHull(delta: number): number
 	assertFinite(delta, "hull delta")
+	if delta < 0 then
+		delta *= UpgradeConfig.Damage[SubState.upgrade(getModel(), "Hull") + 1]
+	end
 	return write(Attr.Hull, read(Attr.Hull) + delta, SubConfig.HullMax)
 end
 
@@ -163,6 +171,19 @@ end
 
 function SubStateService.setCreatureKnown(known: boolean)
 	getModel():SetAttribute(Attr.CreatureKnown, known)
+end
+
+-- Spare parts on board: positive when a diver brings them, negative when they are used.
+function SubStateService.addParts(delta: number): number
+	assertFinite(delta, "parts delta")
+	local value = math.max(SubState.parts(getModel()) + delta, 0)
+	getModel():SetAttribute(UpgradeConfig.PartsAttribute, value)
+	return value
+end
+
+function SubStateService.setUpgrade(id: UpgradeConfig.Id, level: number)
+	assertFinite(level, "upgrade level")
+	getModel():SetAttribute(UpgradeConfig.Prefix .. id, math.clamp(level, 0, UpgradeConfig.MaxLevel))
 end
 
 -- Driver zone: where the submarine is in the world. Heading in degrees

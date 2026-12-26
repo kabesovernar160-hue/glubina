@@ -10,10 +10,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local CreatureConfig = require(Config:WaitForChild("Creature") :: ModuleScript)
+local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Config:WaitForChild("Driver") :: ModuleScript)
 local MissionConfig = require(Config:WaitForChild("Mission") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local UpgradeConfig = require(Config:WaitForChild("Upgrades") :: ModuleScript)
 local MechanicService = require(script.Parent:WaitForChild("MechanicService") :: ModuleScript)
 local SubStateService = require(script.Parent:WaitForChild("SubStateService") :: ModuleScript)
 
@@ -34,6 +36,9 @@ local awayFor = 0 -- seconds left to stay away
 local announced = false
 local pingsHeard = 0
 local stalkFor = 0 -- seconds left to circle before it attacks
+local prey: Player? = nil -- the diver it goes for instead of the boat
+local preySilent = 0 -- seconds since it last heard that diver
+local diverHitCallbacks: { (player: Player) -> () } = {}
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Include
@@ -94,7 +99,8 @@ local function inLight(snapshot: SubState.Snapshot): boolean
 	local center = hullCenter(snapshot)
 	local bow = center * Vector3.new(0, 0, -DriverConfig.HullSize.Z / 2)
 	local offset = position - bow
-	if offset.Magnitude > CreatureConfig.LightRange * math.sqrt(factor) then
+	local reach = UpgradeConfig.LightReach[SubState.upgrade(SubStateService.getModel(), "Lights") + 1]
+	if offset.Magnitude > CreatureConfig.LightRange * reach * math.sqrt(factor) then
 		return false
 	end
 	if offset.Magnitude < CreatureConfig.HitDistance then
@@ -215,10 +221,58 @@ local function hear(dt: number, snapshot: SubState.Snapshot, distance: number): 
 	return loudness
 end
 
+-- World position of a diver it can reach, or nil: not outside, or pressed to the hull.
+local function diverPosition(player: Player, snapshot: SubState.Snapshot): Vector3?
+	local root = Crew.root(player)
+	if root == nil or not Crew.isOutside(player) then
+		return nil
+	end
+	local half = DriverConfig.HullSize / 2
+	local offset = root.Position - Vector3.new(0, DriverConfig.HullCenterHeight, DriverConfig.HullCenterBack)
+	if (offset - offset:Max(-half):Min(half)).Magnitude < CreatureConfig.DiverHullSafe then
+		return nil
+	end
+	return SubState.cabinToWorld(snapshot, root.Position)
+end
+
+-- Listens for divers: a loud one near it becomes the prey.
+local function hearDivers(dt: number, snapshot: SubState.Snapshot)
+	local nearest = CreatureConfig.DiverHearRange
+	local heard: Player? = nil
+	for _, player in Players:GetPlayers() do
+		local place = diverPosition(player, snapshot)
+		local root = Crew.root(player)
+		if place and root then
+			-- Being towed is not swimming, but it is loud all the same.
+			local loud = root.AssemblyLinearVelocity.Magnitude >= CreatureConfig.DiverLoudSpeed
+			local distance = (place - position).Magnitude
+			if loud and distance < nearest then
+				nearest, heard = distance, player
+			end
+		end
+	end
+	if heard then
+		local closeness = 1 - nearest / CreatureConfig.DiverHearRange
+		alert =
+			math.min(alert + CreatureConfig.DiverAlert * (0.4 + closeness) * danger() * dt, CreatureConfig.HuntAt * 1.2)
+		if prey ~= heard then
+			prey = heard
+			message("CreatureDiver")
+		end
+		preySilent = 0
+	elseif prey then
+		preySilent += dt
+		if preySilent >= CreatureConfig.DiverForget or diverPosition(prey, snapshot) == nil then
+			prey = nil
+		end
+	end
+end
+
 local function flee(snapshot: SubState.Snapshot, seconds: number)
 	awayFor = seconds
 	alert = 0
 	lit = 0
+	prey = nil
 	target = escapePoint(snapshot)
 	setState("Flee")
 end
@@ -231,6 +285,14 @@ local function hit(snapshot: SubState.Snapshot)
 	end
 	message("Hit")
 	cue("Hit")
+	flee(snapshot, CreatureConfig.RetreatTime)
+end
+
+local function hitDiver(player: Player, snapshot: SubState.Snapshot)
+	for _, callback in diverHitCallbacks do
+		task.spawn(callback, player)
+	end
+	cue("Growl", 0)
 	flee(snapshot, CreatureConfig.RetreatTime)
 end
 
@@ -271,7 +333,19 @@ local function think(dt: number)
 		end
 	else
 		local loudness = hear(dt, snapshot, distance)
-		if state == "Hunt" then
+		hearDivers(dt, snapshot)
+		local victim = prey
+		local victimPlace = if victim then diverPosition(victim, snapshot) else nil
+		if state == "Hunt" and victim and victimPlace then
+			stalkFor = math.min(stalkFor, CreatureConfig.DiverStalk) - dt
+			local gap = (victimPlace - position).Magnitude
+			target = if stalkFor > 0 then circlePoint(victimPlace, gap) else victimPlace
+			if stalkFor > 0 then
+				speed = CreatureConfig.StalkSpeed
+			elseif gap <= CreatureConfig.DiverHitDistance then
+				hitDiver(victim, snapshot)
+			end
+		elseif state == "Hunt" then
 			stalkFor -= dt
 			target = if stalkFor > 0 then circlePoint(hull, distance) else hull
 			if stalkFor > 0 and alert >= CreatureConfig.LoseAt then
@@ -288,7 +362,9 @@ local function think(dt: number)
 			message("CreatureHunt")
 			cue("Growl", distance)
 		elseif alert >= CreatureConfig.SearchAt then
-			if state ~= "Search" or (target - position).Magnitude < 25 then
+			if victimPlace then
+				target = victimPlace
+			elseif state ~= "Search" or (target - position).Magnitude < 25 then
 				-- The quieter the sound, the worse the guess where it came from.
 				local blur = CreatureConfig.SearchError * math.clamp(1 - loudness / 40, 0.2, 1)
 				target = hull + random:NextUnitVector() * blur
@@ -323,12 +399,23 @@ function CreatureService.distance(): number?
 	return (nearestHull(SubStateService.getSnapshot()) - position).Magnitude
 end
 
+-- Where it is in the world, or nil while it is not in the water.
+function CreatureService.position(): Vector3?
+	return if state == "Hidden" then nil else position
+end
+
+-- Calls back when it hits a diver.
+function CreatureService.onDiverHit(callback: (player: Player) -> ())
+	table.insert(diverHitCallbacks, callback)
+end
+
 function CreatureService.reset()
 	-- Starts in the deeper half of the canyon, so the first minute is calm.
 	position = CreatureConfig.Waypoints[random:NextInteger(4, 9)]
 	target = randomWaypoint()
 	alert, lit, awayFor, pingsHeard = 0, 0, 0, 0
 	announced = false
+	prey, preySilent = nil, 0
 	setState("Hidden")
 	local current = record
 	if current then

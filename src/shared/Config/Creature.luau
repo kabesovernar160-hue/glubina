@@ -43,6 +43,15 @@ return table.freeze({
 	HitLeaks = 1,
 	RetreatTime = 16, -- seconds it stays away after a hit
 
+	-- Divers outside. It hears one who swims; one who keeps still is lost to it.
+	DiverHearRange = 95, -- studs
+	DiverLoudSpeed = 5, -- studs per second: slower than this is silent
+	DiverAlert = 13, -- alert per second for a loud diver close by (times danger)
+	DiverForget = 2.5, -- seconds of silence before it turns back to the boat
+	DiverHullSafe = 9, -- studs from the hull: closer than this it cannot reach the diver
+	DiverHitDistance = 15,
+	DiverStalk = 5, -- seconds of circling before it goes for a diver
+
 	-- Light
 	LightAngle = 26, -- degrees from the bow
 	LightRange = 150, -- studs at normal power

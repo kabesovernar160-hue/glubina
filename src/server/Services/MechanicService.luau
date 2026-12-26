@@ -12,6 +12,7 @@ local MechanicConfig = require(Config:WaitForChild("Mechanic") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubConfig = require(Config:WaitForChild("Sub") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local UpgradeConfig = require(Config:WaitForChild("Upgrades") :: ModuleScript)
 local DriverService = require(script.Parent:WaitForChild("DriverService") :: ModuleScript)
 local SubStateService = require(script.Parent:WaitForChild("SubStateService") :: ModuleScript)
 
@@ -223,7 +224,8 @@ local function updatePressure(dt: number)
 		local t = math.clamp(snapshot.depth / MechanicConfig.LeakDeepDepth, 0, 1)
 		local interval = MechanicConfig.LeakIntervalShallow
 			+ (MechanicConfig.LeakIntervalDeep - MechanicConfig.LeakIntervalShallow) * t
-		nextLeak = interval * random:NextNumber(0.75, 1.25)
+		local pause = UpgradeConfig.LeakPause[SubState.upgrade(SubStateService.getModel(), "Hull") + 1]
+		nextLeak = interval * pause * random:NextNumber(0.75, 1.25)
 		MechanicService.openLeak()
 	end
 end

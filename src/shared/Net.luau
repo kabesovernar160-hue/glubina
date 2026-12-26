@@ -25,6 +25,15 @@ Net.Names = table.freeze({
 	-- Server to clients: what the last ping saw (Sonar.Echo, see SonarService).
 	SonarEcho = "SonarEcho",
 
+	-- Diver: take the find with this name (Config/Finds).
+	RequestCollect = "RequestCollect",
+	-- Diver: go back in through the hatch.
+	RequestEnter = "RequestEnter",
+	-- Diver: quick signal to the crew, "Pull" | "Danger" | "Found" (Config/Diver.Signals).
+	RequestSignal = "RequestSignal",
+	-- Anyone at the workbench: build the next level of an upgrade (Config/Upgrades.Id).
+	RequestUpgrade = "RequestUpgrade",
+
 	-- Server to clients: something to hear or feel right now (cue name, optional number).
 	Cue = "Cue",
 	-- Server to clients: a message from Config/Mission.Texts.Messages (key).

@@ -23,8 +23,23 @@ local MESSAGE_TIME = 5
 local RECORD_TIME = 11
 local GOAL_INTERVAL = 0.2
 -- Messages that must stand out.
-local URGENT =
-	{ Leak = true, Hit = true, CreatureHunt = true, NoBattery = true, LowAir = true, LowBattery = true, RadioOn = true }
+local URGENT = {
+	Leak = true,
+	Hit = true,
+	CreatureHunt = true,
+	NoBattery = true,
+	LowAir = true,
+	LowBattery = true,
+	RadioOn = true,
+	DiverTow = true,
+	DiverLowAir = true,
+	DiverDanger = true,
+	DiverBlackout = true,
+	DiverHit = true,
+	DiverSignalPull = true,
+	DiverSignalDanger = true,
+	CreatureDiver = true,
+}
 
 local MissionController = {}
 

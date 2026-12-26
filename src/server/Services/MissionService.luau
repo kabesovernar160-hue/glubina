@@ -12,6 +12,7 @@ local Services = script.Parent
 local CreatureService = require(Services:WaitForChild("CreatureService") :: ModuleScript)
 local DiverService = require(Services:WaitForChild("DiverService") :: ModuleScript)
 local DriverService = require(Services:WaitForChild("DriverService") :: ModuleScript)
+local FindService = require(Services:WaitForChild("FindService") :: ModuleScript)
 local MechanicService = require(Services:WaitForChild("MechanicService") :: ModuleScript)
 local RadioService = require(Services:WaitForChild("RadioService") :: ModuleScript)
 local SonarService = require(Services:WaitForChild("SonarService") :: ModuleScript)
@@ -35,6 +36,7 @@ local function reset()
 	SonarService.reset()
 	CreatureService.reset()
 	DiverService.reset()
+	FindService.reset()
 	RadioService.reset()
 end
 

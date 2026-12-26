@@ -99,8 +99,10 @@ function Kit.keyHint(parent: GuiObject, keyCode: Enum.KeyCode)
 	corner.Parent = badge
 	local function refresh()
 		badge.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		-- Space gives " ", keys without a letter give "": show their name.
 		local text = UserInputService:GetStringForKeyCode(keyCode)
-		badge.Text = if text ~= "" then text else keyCode.Name
+		badge.Text = if text:match("%S") then text else keyCode.Name
+		badge.Size = UDim2.fromOffset(if #badge.Text > 2 then 12 + #badge.Text * 6 else 19, 19)
 	end
 	refresh()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
@@ -131,6 +133,11 @@ function Kit.setCap(button: GuiButton, pressed: boolean)
 			Position = UDim2.new(0.5, 0, 0.5, if pressed then 1 else 0),
 		}):Play()
 	end
+end
+
+-- A signal lamp (sprite LampOn / LampOff).
+function Kit.setLamp(lamp: ImageLabel, on: boolean)
+	Instruments.apply(lamp, if on then "LampOn" else "LampOff")
 end
 
 -- Keeps the clusters readable on any screen: one scale for all of them.

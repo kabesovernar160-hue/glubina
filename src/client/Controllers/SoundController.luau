@@ -121,6 +121,7 @@ function SoundController.start()
 			Sea = 1,
 			Engine = (0.18 + 0.82 * speed) * alive,
 			Leak = math.min(leaks, 3) / 2,
+			Breath = if Crew.isOutside(Players.LocalPlayer) then 1 else 0,
 			Drip = math.clamp((snapshot.depth - MoodConfig.DripStart) / MoodConfig.DripFull, 0, 1),
 		}
 		for name, player in loops do

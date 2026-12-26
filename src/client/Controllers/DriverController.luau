@@ -15,6 +15,7 @@ local Crew = require(Shared:WaitForChild("Crew") :: ModuleScript)
 local DriverConfig = require(Shared:WaitForChild("Config"):WaitForChild("Driver") :: ModuleScript)
 local Net = require(Shared:WaitForChild("Net") :: ModuleScript)
 local SubState = require(Shared:WaitForChild("SubState") :: ModuleScript)
+local UpgradeConfig = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades") :: ModuleScript)
 local DriverPanel = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("DriverPanel") :: ModuleScript)
 
 local Attr = SubState.Attributes
@@ -181,6 +182,7 @@ local function updateHeadlights(sub: Model)
 		then math.clamp(snapshot.power.lights / DriverConfig.NominalPowerShare, 0, DriverConfig.MaxPowerFactor)
 		else 0
 	local on = snapshot.lightsOn and factor > 0
+	local reach = UpgradeConfig.LightReach[SubState.upgrade(sub, "Lights") + 1]
 	for _, instance in CollectionService:GetTagged(DriverConfig.HeadlightTag) do
 		if instance:IsA("Light") then
 			local base = instance:GetAttribute("BaseBrightness")
@@ -189,7 +191,13 @@ local function updateHeadlights(sub: Model)
 				instance:SetAttribute("BaseBrightness", base)
 			end
 			instance.Enabled = on
-			instance.Brightness = (base :: number) * factor
+			local baseRange = instance:GetAttribute("BaseRange")
+			if type(baseRange) ~= "number" then
+				baseRange = (instance :: any).Range
+				instance:SetAttribute("BaseRange", baseRange)
+			end
+			instance.Brightness = (base :: number) * factor * reach;
+			(instance :: any).Range = (baseRange :: number) * reach
 		elseif instance:IsA("Beam") then
 			instance.Enabled = on
 		end
@@ -200,7 +208,7 @@ local function watchHeadlights(sub: Model)
 	local function update()
 		updateHeadlights(sub)
 	end
-	for _, name in { Attr.LightsOn, Attr.PowerLights, Attr.Battery } do
+	for _, name in { Attr.LightsOn, Attr.PowerLights, Attr.Battery, UpgradeConfig.Prefix .. "Lights" } do
 		sub:GetAttributeChangedSignal(name):Connect(update)
 	end
 	CollectionService:GetInstanceAddedSignal(DriverConfig.HeadlightTag):Connect(update)

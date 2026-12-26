@@ -190,6 +190,14 @@ local function updatePanel(view: SonarPanel.Panel, sub: Model)
 			table.insert(dots, { x = x, y = y, size = 10, color = Colors.Cream, alpha = 1, icon = "Mark" })
 		end
 	end
+	-- A diver on the line is close and answers at once, no ping needed.
+	for _, player in Players:GetPlayers() do
+		local root = Crew.root(player)
+		if root and Crew.isOutside(player) and not flooded then
+			local x, y = onScope(root.Position, if echo then echo.range else SonarConfig.PingRange)
+			table.insert(dots, { x = x, y = y, size = 9, color = Colors.Cream, alpha = 1, text = Texts.Diver })
+		end
+	end
 	view.draw(dots)
 
 	local sweep = (now - echoAt) / SonarConfig.SweepTime

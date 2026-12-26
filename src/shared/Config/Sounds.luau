@@ -8,6 +8,7 @@ return table.freeze({
 		Engine = table.freeze({ asset = "rbxassetid://9112777364", volume = 0.55, speed = 1.1 }),
 		Leak = table.freeze({ asset = "rbxassetid://9120551479", volume = 0.35, speed = 1.7 }),
 		Drip = table.freeze({ asset = "rbxassetid://9120526794", volume = 0.22, speed = 0.9 }),
+		Breath = table.freeze({ asset = "rbxassetid://9113074320", volume = 0.5, speed = 0.85 }), -- in the suit
 	}),
 	-- The radio on the bridge: heard from where it stands
 	RadioLoop = table.freeze({ asset = "rbxassetid://9118023297", volume = 0.8, speed = 0.8 }),
@@ -33,6 +34,10 @@ return table.freeze({
 			speed = 0.55,
 		}),
 		RadioSwitch = table.freeze({ assets = { "rbxassetid://9118027586" }, volume = 0.5, speed = 1 }),
+		Airlock = table.freeze({ assets = { "rbxassetid://9113074345" }, volume = 0.7, speed = 0.7 }),
+		Breath = table.freeze({ assets = { "rbxassetid://9113073932" }, volume = 0.7, speed = 1 }),
+		Collect = table.freeze({ assets = { "rbxassetid://9116673678" }, volume = 0.5, speed = 0.85 }),
+		Upgrade = table.freeze({ assets = { "rbxassetid://9118047756" }, volume = 0.6, speed = 1 }),
 		Voice = table.freeze({ assets = { "rbxassetid://9114628321" }, volume = 0.6, speed = 0.75 }),
 	}),
 	CreakMin = 25, -- seconds between creaks of the hull

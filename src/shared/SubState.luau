@@ -6,6 +6,7 @@
 local Workspace = game:GetService("Workspace")
 
 local SubConfig = require(script.Parent.Config.Sub)
+local UpgradeConfig = require(script.Parent.Config.Upgrades)
 local Zones = require(script.Parent.Config.Zones)
 
 export type PowerSplit = {
@@ -177,6 +178,20 @@ end
 function SubState.worldToCabin(heading: number, posX: number, posZ: number, depth: number): CFrame
 	local position = Vector3.new(posX, -depth * SubConfig.StudsPerMeter, posZ)
 	return CFrame.Angles(0, -math.rad(heading), 0) * CFrame.new(-position)
+end
+
+-- World position of a point given in cabin coordinates (a diver outside).
+function SubState.cabinToWorld(snapshot: Snapshot, point: Vector3): Vector3
+	return SubState.worldToCabin(snapshot.heading, snapshot.posX, snapshot.posZ, snapshot.depth):Inverse() * point
+end
+
+-- Spare parts on board and the level of an upgrade, 0..MaxLevel.
+function SubState.parts(model: Model): number
+	return readNumber(model, UpgradeConfig.PartsAttribute)
+end
+
+function SubState.upgrade(model: Model, id: UpgradeConfig.Id): number
+	return math.clamp(readNumber(model, UpgradeConfig.Prefix .. id), 0, UpgradeConfig.MaxLevel)
 end
 
 -- Fires callback(value) whenever the given attribute changes.
