@@ -15,6 +15,7 @@
 | Идея, лор, этапы, нерешённое | `docs/Идея-и-лор.md` |
 | Цель, победа, поражение, сброс | `docs/Заход.md` |
 | Существо, сканер | `docs/Слухач.md` |
+| Скафандр, трос, находки, верстак | `docs/Выход-наружу.md` |
 | Отсеки, точки, модели лодки | `docs/Салон-и-корпус.md` |
 | Движение, координаты, столкновения, карта | `docs/Движение-и-мир.md` |
 | Сонар, шум, метка | `docs/Сонар-и-шум.md` |
@@ -26,7 +27,7 @@
 | Модели и картинки | `docs/Ассеты.md` |
 | Проверка в Play, ловушки MCP | `docs/Проверка-в-Studio.md` |
 | Первый запуск, Issues, Telegram | `docs/Команда-и-связь.md` |
-| Что сделано, что дальше | `docs/Журнал.md`, `docs/Планы.md` |
+| Что сделано, что дальше | `docs/Журнал.md`, `docs/Планы.md`, `docs/План-игры.md` |
 
 **Поменял поведение — поправь заметку в том же пуше.** Числа в заметки не копируй: они в `Config/`. Код и заметка расходятся — прав код.
 
@@ -60,6 +61,7 @@ assets/icons/                 атлас иконок (build.mjs) и его ли
 assets/creatures/             скрипты, которые строят модели существ
 assets/sea/                   скрипт, который строит рыб и медуз
 assets/boat/                  скрипты, которые строят меши лодки и салона
+assets/diver/                 скрипты, которые строят скафандр, ящик, воздушник и люк
 assets/ui/                    атлас приборов (build.mjs) и плакаты, карта, таблички салона (decor.mjs)
 docs/                         память проекта (хранилище Obsidian), начало — Карта.md
 .github/                      team.json, шаблон передачи, workflows, скрипт Telegram
@@ -112,7 +114,11 @@ docs/                         память проекта (хранилище Ob
 | Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Services/RadioService`, `Controllers/MissionController`, `Controllers/SoundController`, `Controllers/RadioController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Radio`, `Config/Sounds` |
 | Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
-`Services/DiverService`, `Controllers/DiverController`, `Config/Diver` — сейчас только сканер в шлюзовой, выход наружу — этап 2.
+Зона этапа 2:
+
+| Зона | Что делает | Файлы |
+|---|---|---|
+| Исследователь и выход наружу | сканер, скафандр, трос, находки, флора, верстак | `Services/DiverService`, `Services/FindService`, `Services/UpgradeService`, `Controllers/DiverController`, `Controllers/FindController`, `Controllers/UpgradeController`, `Ui/DiverPanel`, `Ui/UpgradePanel`, `Config/Diver`, `Config/Finds`, `Config/Upgrades` |
 
 Общее ядро меняется только через задачу с `wip`, о которой знают все.
 
