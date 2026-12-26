@@ -108,7 +108,7 @@ docs/                         память проекта (хранилище Ob
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; салон в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Controllers/DialController`, `Controllers/MoodController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Dials`, `Config/Mood`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
+| Лодка и управление | движение, глубина, фары, пост водителя; салон в Studio | `Services/DriverService`, `Services/ZoneService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/DescentController`, `Controllers/CameraController`, `Controllers/CabinController`, `Controllers/DialController`, `Controllers/MoodController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Descent`, `Config/Cabin`, `Config/Dials`, `Config/Mood`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
 | Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Services/CreatureService`, `Controllers/SonarController`, `Controllers/CreatureController`, `Controllers/SeaLifeController`, `Ui/SonarPanel`, `Config/Sonar`, `Config/Creature`, `Config/SeaLife` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Ui/PowerPanel`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
