@@ -1,8 +1,8 @@
 {
   "members": [
     { "github": "kabesovernar160-hue", "name": "Ернар", "telegram": "syntaxqq", "role": "Лодка и управление" },
-    { "github": "ivimob22", "name": "Алмаз", "telegram": "Ivimob", "role": "" },
-    { "github": "raaasulk", "name": "Расул", "telegram": "rasulhjk", "role": "" },
-    { "github": "kaismov", "name": "Кайсар", "telegram": "Kaiss_am", "role": "Интерфейс" }
+    { "github": "ivimob22", "name": "Алмас", "telegram": "Ivimob", "role": "Модели: камень, железо, постройки" },
+    { "github": "raaasulk", "name": "Расул", "telegram": "rasulhjk", "role": "Карта" },
+    { "github": "kaismov", "name": "Кайсар", "telegram": "Kaiss_am", "role": "Интерфейс; модели: живое" }
   ]
 }

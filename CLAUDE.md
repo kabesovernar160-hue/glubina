@@ -24,7 +24,8 @@
 | Приборы, рыба, крен, звук | `docs/Живые-детали.md` |
 | Атрибуты, события, зависимости сервисов | `docs/Код.md` |
 | Экраны, стиль, клавиши | `docs/Интерфейс.md` |
-| Модели и картинки | `docs/Ассеты.md` |
+| Кто какие модели и карты делает, требования | `docs/Модели.md` |
+| Модели и картинки, которые строят скрипты | `docs/Ассеты.md` |
 | Проверка в Play, ловушки MCP | `docs/Проверка-в-Studio.md` |
 | Первый запуск, Issues, Telegram | `docs/Команда-и-связь.md` |
 | Что сделано, что дальше | `docs/Журнал.md`, `docs/Планы.md`, `docs/План-игры.md` |
@@ -107,11 +108,12 @@ docs/                         память проекта (хранилище Ob
 
 | Зона | Что делает | Файлы |
 |---|---|---|
-| Лодка и управление | движение, глубина, фары, пост водителя; карта: салон и «Светлая вода» в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Controllers/DialController`, `Controllers/MoodController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Dials`, `Config/Mood`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
+| Лодка и управление | движение, глубина, фары, пост водителя; салон в Studio | `Services/DriverService`, `Controllers/DriverController`, `Controllers/WorldController`, `Controllers/CameraController`, `Controllers/CabinController`, `Controllers/DialController`, `Controllers/MoodController`, `Ui/DriverPanel`, `Ui/Kit`, `Config/Driver`, `Config/Cabin`, `Config/Dials`, `Config/Mood`, `Config/Icons`, `Config/Instruments`, `Config/UiStyle` |
 | Сонар и существа | экран сонара, ИИ существа, реакция на шум и свет | `Services/SonarService`, `Services/CreatureService`, `Controllers/SonarController`, `Controllers/CreatureController`, `Controllers/SeaLifeController`, `Ui/SonarPanel`, `Config/Sonar`, `Config/Creature`, `Config/SeaLife` |
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Ui/PowerPanel`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
 | Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Services/RadioService`, `Controllers/MissionController`, `Controllers/SoundController`, `Controllers/RadioController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Radio`, `Config/Sounds` |
+| Карта и модели | карты всех зон (`Workspace.World`), модели из Blender | `docs/Модели.md`, `assets/blender/` |
 | Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
 Зона этапа 2:
