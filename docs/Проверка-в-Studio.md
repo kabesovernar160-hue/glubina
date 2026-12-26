@@ -17,6 +17,8 @@
 - Место сонара не садит от касания: только подсказка `SonarSeat.Sit`.
 - Двинуть лодку у себя без водителя (проверить водолаза): на клиенте менять атрибуты `PosZ`, `Heading`.
 - Телефон: `StudioDeviceSimulatorService:SetDeviceAsync("samsung_galaxy_a06")` в Edit, после — `StopSimulationAsync()`. Координаты мыши MCP там сдвинуты: печатать `InputObject.Position` и поправлять.
+- Снимок экрана через MCP не рисует `BillboardGui` с `AlwaysOnTop`, поэтому подсказок `ProximityPrompt` на нём нет. Искать их в `PlayerGui.ProximityPrompts`.
+- Мышь через MCP считает y без верхней полосы: от координаты на экране отнять `GuiService:GetGuiInset().Y`.
 - Своя камера: `BindToRenderStep` с приоритетом 3000.
 
 ## Маршрут, который проходит весь заход

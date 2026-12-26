@@ -13,6 +13,7 @@
 | Тема | Заметка |
 |---|---|
 | Идея, лор, этапы, нерешённое | `docs/Идея-и-лор.md` |
+| Лобби: док, посадка, переход в игру | `docs/Лобби.md` |
 | Цель, победа, поражение, сброс | `docs/Заход.md` |
 | Существо, сканер | `docs/Слухач.md` |
 | Скафандр, трос, находки, верстак | `docs/Выход-наружу.md` |
@@ -58,6 +59,9 @@ src/client/   -> StarterPlayer.StarterPlayerScripts.Client
   Main.client.luau            грузит Controllers/
   Controllers/                контроллеры ролей
   Ui/                         построение экранов (без логики)
+lobby.project.json           Rojo лобби: отдельное место, свой порт
+src/lobby/                    код лобби (shared, server, client); общее берёт из src/shared
+assets/lobby/                 модели лобби и скрипты, которые строят док
 assets/icons/                 атлас иконок (build.mjs) и его лицензия
 assets/creatures/             скрипты, которые строят модели существ
 assets/sea/                   скрипт, который строит рыб и медуз
@@ -113,6 +117,7 @@ docs/                         память проекта (хранилище Ob
 | Энергия и поломки | батарея, распределение энергии, пробоины, вода в отсеке, починка | `Services/MechanicService`, `Controllers/MechanicController`, `Ui/PowerPanel`, `Config/Mechanic` |
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
 | Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Services/RadioService`, `Controllers/MissionController`, `Controllers/SoundController`, `Controllers/RadioController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Radio`, `Config/Sounds` |
+| Лобби | док, посадка, переход в игру | `src/lobby/`, `assets/lobby/`, `lobby.project.json` |
 | Карта и модели | карты всех зон (`Workspace.World`), модели из Blender | `docs/Модели.md`, `assets/blender/` |
 | Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
