@@ -3,7 +3,7 @@
 
 return table.freeze({
 	-- 0: there is no lobby yet, players stay in the place they joined.
-	PlaceId = 0,
+	PlaceId = 139838325124831,
 	Tries = 3,
 	RetryDelay = 3, -- seconds
 })
