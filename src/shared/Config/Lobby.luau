@@ -1,5 +1,5 @@
 --!strict
--- The lobby is a separate place of the same game, see docs/Лобби.md.
+-- The lobby is a separate place of the same game, see docs/Lobby.md.
 
 return table.freeze({
 	-- 0: there is no lobby yet, players stay in the place they joined.

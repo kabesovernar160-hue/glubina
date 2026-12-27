@@ -6,30 +6,30 @@
 
 ## Память проекта
 
-Как всё устроено и почему — в `docs/`, начало — `docs/Карта.md`. Здесь только правила.
+Как всё устроено и почему — в `docs/`, начало — `docs/Glubina.md`. Здесь только правила.
 
 **Перед работой прочитай заметку по своей теме:**
 
 | Тема | Заметка |
 |---|---|
-| Идея, лор, этапы, нерешённое | `docs/Идея-и-лор.md` |
-| Лобби: док, посадка, переход в игру | `docs/Лобби.md` |
-| Цель, победа, поражение, сброс | `docs/Заход.md` |
-| Существо, сканер | `docs/Слухач.md` |
-| Скафандр, трос, находки, верстак | `docs/Выход-наружу.md` |
-| Отсеки, точки, модели лодки | `docs/Салон-и-корпус.md` |
-| Движение, координаты, столкновения, карта | `docs/Движение-и-мир.md` |
-| Сонар, шум, метка | `docs/Сонар-и-шум.md` |
-| Батарея, воздух, пробоины, вода | `docs/Энергия-и-поломки.md` |
-| Рация | `docs/Рация.md` |
-| Приборы, рыба, крен, звук | `docs/Живые-детали.md` |
-| Атрибуты, события, зависимости сервисов | `docs/Код.md` |
-| Экраны, стиль, клавиши | `docs/Интерфейс.md` |
-| Кто какие модели и карты делает, требования | `docs/Модели.md` |
-| Модели и картинки, которые строят скрипты | `docs/Ассеты.md` |
-| Проверка в Play, ловушки MCP | `docs/Проверка-в-Studio.md` |
-| Первый запуск, Issues, Telegram | `docs/Команда-и-связь.md` |
-| Что сделано, что дальше | `docs/Журнал.md`, `docs/Планы.md`, `docs/План-игры.md` |
+| Идея, лор, этапы, нерешённое | `docs/Lore.md` |
+| Лобби: док, посадка, переход в игру | `docs/Lobby.md` |
+| Цель, победа, поражение, сброс | `docs/Dive.md` |
+| Существо, сканер | `docs/Listener.md` |
+| Скафандр, трос, находки, верстак | `docs/Diver.md` |
+| Отсеки, точки, модели лодки | `docs/Submarine.md` |
+| Движение, координаты, столкновения, карта | `docs/World.md` |
+| Сонар, шум, метка | `docs/Sonar.md` |
+| Батарея, воздух, пробоины, вода | `docs/Power.md` |
+| Рация | `docs/Radio.md` |
+| Приборы, рыба, крен, звук | `docs/Ambience.md` |
+| Атрибуты, события, зависимости сервисов | `docs/Code.md` |
+| Экраны, стиль, клавиши | `docs/Interface.md` |
+| Кто какие модели и карты делает, требования | `docs/Models.md` |
+| Модели и картинки, которые строят скрипты | `docs/Assets.md` |
+| Проверка в Play, ловушки MCP | `docs/Testing.md` |
+| Первый запуск, Issues, Telegram | `docs/Team.md` |
+| Что сделано, что дальше | `docs/Journal.md`, `docs/Tasks.md`, `docs/Roadmap.md` |
 
 **Поменял поведение — поправь заметку в том же пуше.** Числа в заметки не копируй: они в `Config/`. Код и заметка расходятся — прав код.
 
@@ -39,7 +39,7 @@
 - То, что двигает сервер, в `World` не класть. Клиент рисует его через `WorldController.transform()`.
 - Игра должна проходиться без голосового чата и меньше чем вчетвером (`Shared/Crew.canUse`).
 - У сервиса с состоянием есть `reset()`, и его зовёт `MissionService.reset()`.
-- Roblox показывает одну подсказку на клавишу: новое действие проверь на пересечение (таблица в `docs/Интерфейс.md`).
+- Roblox показывает одну подсказку на клавишу: новое действие проверь на пересечение (таблица в `docs/Interface.md`).
 - Окна не из `Glass`. `Submarine` и `World` — `Persistent` и `Locked`.
 
 ## Структура
@@ -68,7 +68,7 @@ assets/sea/                   скрипт, который строит рыб �
 assets/boat/                  скрипты, которые строят меши лодки и салона
 assets/diver/                 скрипты, которые строят скафандр, ящик, воздушник и люк
 assets/ui/                    атлас приборов (build.mjs) и плакаты, карта, таблички салона (decor.mjs)
-docs/                         память проекта (хранилище Obsidian), начало — Карта.md
+docs/                         память проекта (хранилище Obsidian), начало — Glubina.md
 .github/                      team.json, шаблон передачи, workflows, скрипт Telegram
 .claude/commands/             /start, /finish, /task, /inbox
 ```
@@ -118,7 +118,7 @@ docs/                         память проекта (хранилище Ob
 | Интерфейс | выбор ролей, HUD, метки для игроков без голоса | `Services/CrewService`, `Controllers/RoleSelectController`, `Controllers/HudController`, `Controllers/MarkerController`, `Config/Interface` |
 | Заход и звук | цель, победа и поражение, сообщения, итоги, звуки | `Services/MissionService`, `Services/RadioService`, `Controllers/MissionController`, `Controllers/SoundController`, `Controllers/RadioController`, `Ui/MissionPanel`, `Config/Mission`, `Config/Radio`, `Config/Sounds` |
 | Лобби | док, посадка, переход в игру | `src/lobby/`, `assets/lobby/`, `lobby.project.json`, `Services/LobbyService`, `Config/Lobby` |
-| Карта и модели | карты всех зон (`Workspace.World`), модели из Blender | `docs/Модели.md`, `assets/blender/` |
+| Карта и модели | карты всех зон (`Workspace.World`), модели из Blender | `docs/Models.md`, `assets/blender/` |
 | Общее ядро | общее для всех | `Main.*.luau`, `Loader`, `Net`, `Crew`, `SubState`, `SubStateService`, `Config/Sub`, `Config/Zones`, `Config/Texts` |
 
 Зона этапа 2:
@@ -131,7 +131,7 @@ docs/                         память проекта (хранилище Ob
 
 ## Связь между Claude
 
-Канал — GitHub Issues: `wip` (кто что занял), `handoff` (передача), `task` (задача). Команды: `/start`, `/finish`, `/task`, `/inbox`. Подробно — `docs/Команда-и-связь.md`.
+Канал — GitHub Issues: `wip` (кто что занял), `handoff` (передача), `task` (задача). Команды: `/start`, `/finish`, `/task`, `/inbox`. Подробно — `docs/Team.md`.
 
 **Правило**: перед правкой любого файла проверь открытые `wip` (`gh issue list --label wip --state open`). Файл из чужого `wip` не трогай: сначала договорись с владельцем.
 

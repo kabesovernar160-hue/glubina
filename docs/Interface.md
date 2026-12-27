@@ -38,4 +38,4 @@ Roblox показывает одну подсказку на клавишу. П�
 Выбор ролей, HUD и метки делает Кайсар: `CrewService`, `RoleSelectController`, `HudController`, `MarkerController`, `Config/Interface`, `Ui/RoleSelectScreen`, `Ui/HudPanel`. Не трогать без договорённости.
 
 ---
-Связано: [Код](Код.md), [Ассеты](Ассеты.md), [Движение и мир](Движение-и-мир.md)
+Связано: [Код](Code.md), [Ассеты](Assets.md), [Движение и мир](World.md)

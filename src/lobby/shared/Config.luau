@@ -1,5 +1,5 @@
 --!strict
--- All numbers and texts of the lobby (separate place, see docs/Лобби.md).
+-- All numbers and texts of the lobby (separate place, see docs/Lobby.md).
 
 return table.freeze({
 	GamePlaceId = 103335868152603, -- the place with the dive itself

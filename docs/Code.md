@@ -41,4 +41,4 @@ MissionService — знает всех, все сбрасывает
 `GlubinaOutsideView` — камера снаружи, `Camera + 1`. `GlubinaDiverView` — вид водолаза поворачивается вместе с миром, `Camera - 1`. `GlubinaMood` — крен, `Camera + 2`, после камеры.
 
 ---
-Связано: [Движение и мир](Движение-и-мир.md), [Интерфейс](Интерфейс.md), [Проверка в Studio](Проверка-в-Studio.md)
+Связано: [Движение и мир](World.md), [Интерфейс](Interface.md), [Проверка в Studio](Testing.md)

@@ -1,4 +1,4 @@
--- LOBBY BUILD KIT. Run first (Edit, lobby place). See docs/Лобби.md.
+-- LOBBY BUILD KIT. Run first (Edit, lobby place). See docs/Lobby.md.
 -- World axes: water level y = 0, quay floor y = 6, the quay is at z > 0, boats at z < 0.
 local L = {}
 local V = Vector3.new
