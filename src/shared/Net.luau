@@ -34,6 +34,9 @@ Net.Names = table.freeze({
 	-- Anyone at the workbench: build the next level of an upgrade (Config/Upgrades.Id).
 	RequestUpgrade = "RequestUpgrade",
 
+	-- Crew: take a free role, a key of Config/Texts.Roles (CrewService).
+	RequestRole = "RequestRole",
+
 	-- Server to clients: something to hear or feel right now (cue name, optional number).
 	Cue = "Cue",
 	-- Server to clients: a message from Config/Mission.Texts.Messages (key).

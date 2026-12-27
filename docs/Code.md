@@ -16,7 +16,7 @@ Rojo: `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScrip
 
 ## События
 Все имена в `Net.Names`, создаёт сервер в `Net.setup()`, брать через `Net.get()`.
-- Клиент просит: `RequestDriveInput`, `RequestLights`, `RequestPing`, `RequestCourse`, `RequestPowerSplit`, `RequestCollect`, `RequestEnter`, `RequestSignal`, `RequestUpgrade`. Сервер проверяет место, роль и числа.
+- Клиент просит: `RequestDriveInput`, `RequestLights`, `RequestPing`, `RequestCourse`, `RequestPowerSplit`, `RequestCollect`, `RequestEnter`, `RequestSignal`, `RequestUpgrade`, `RequestRole`. Сервер проверяет место, роль и числа.
 - Сервер сообщает: `SonarEcho`, `Cue` (звук), `Message` (ключ текста из `Config/Mission.Texts.Messages`, второй аргумент — имя для `%s`).
 
 ## Кто от кого зависит на сервере
@@ -30,6 +30,7 @@ SubStateService
       └ DiverService
         └ FindService
 UpgradeService — только SubStateService
+CrewService — ни от кого, роли при новом заходе остаются
 MissionService — знает всех, все сбрасывает
 ```
 Зависимость идёт только вниз по схеме. В обратную сторону сообщать через колбэк, как `DriverService.onImpact` или `CreatureService.onDiverHit`, иначе `require` зациклится.
