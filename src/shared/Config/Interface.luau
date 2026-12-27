@@ -14,8 +14,14 @@ export type RoleInfo = { icon: Icons.IconName, about: string }
 local roles: { [string]: RoleInfo } = {
 	Driver = { icon = "Wheel", about = "Ведёт лодку: ход, поворот, глубина, фары" },
 	Sonar = { icon = "Sonar", about = "Слушает воду и ставит метку водителю" },
-	Mechanic = { icon = "Repair", about = "Делит энергию, быстрее заделывает пробоины" },
-	Diver = { icon = "Oxygen", about = "Сканирует существ, выходит наружу в скафандре" },
+	Mechanic = {
+		icon = "Repair",
+		about = "Делит энергию, быстрее заделывает пробоины",
+	},
+	Diver = {
+		icon = "Oxygen",
+		about = "Сканирует существ, выходит наружу в скафандре",
+	},
 }
 
 return table.freeze({
