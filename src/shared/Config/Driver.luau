@@ -60,6 +60,7 @@ return table.freeze({
 		IdleSpin = 4, -- degrees per second while nobody touches the camera
 		MinDistance = 42, -- never closer than this to the boat (it is ~110 studs long)
 		ReturnSpeed = 1.5, -- how fast the camera moves back after an obstacle (per second)
+		SpawnOffset = Vector3.new(0, 4, 10), -- first view after spawning: from behind the back, towards the bow
 		WallGap = 2, -- studs kept between the camera and rocks or the sea surface
 		SurfaceY = 13, -- world Y of the sea surface
 	}),

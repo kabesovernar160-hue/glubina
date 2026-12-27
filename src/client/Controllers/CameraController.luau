@@ -101,6 +101,17 @@ local function setOutside(value: boolean)
 	refreshButton()
 end
 
+-- Roblox takes the first camera angle from the saved place, where it is random:
+-- a player could start by looking through a bunk. Always start towards the bow.
+local function faceBow(character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	task.wait() -- the default camera scripts attach to the new character first
+	local camera = Workspace.CurrentCamera
+	if root and camera and not outside and not diving then
+		camera.CFrame = CFrame.lookAt(root.Position + Cam.SpawnOffset, root.Position + Vector3.yAxis)
+	end
+end
+
 local function buildButton(): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ViewButton"
@@ -268,11 +279,15 @@ function CameraController.start()
 		end)
 	end
 	watchTouchDrag()
-	localPlayer.CharacterAdded:Connect(function()
+	localPlayer.CharacterAdded:Connect(function(character)
 		if outside then
 			setOutside(false)
 		end
+		faceBow(character)
 	end)
+	if localPlayer.Character then
+		task.spawn(faceBow, localPlayer.Character)
+	end
 	RunService:BindToRenderStep("GlubinaOutsideView", Enum.RenderPriority.Camera.Value + 1, update)
 	refreshButton()
 
