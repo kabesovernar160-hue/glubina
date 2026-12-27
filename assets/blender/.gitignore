@@ -1,0 +1,5 @@
+# Build output: rebuilt by scripts/
+logs/
+fbx/
+preview/
+*.blend1
